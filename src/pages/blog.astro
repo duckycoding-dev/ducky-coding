@@ -91,7 +91,7 @@ const blogPageJsonLd = {
             Latest posts
           </h2>
           <ul class='grid gap-6'>
-            {publishedPosts.map(({ entry, slug }, i) => (
+            {publishedPosts.map(({ entry, slug, timeToRead }, i) => (
               <li>
                 <PostCard
                   class='block'
@@ -108,7 +108,7 @@ const blogPageJsonLd = {
                     author: entry.data.author,
                     createdAt: entry.data.createdAt,
                     publishedAt: entry.data.publishedAt,
-                    timeToRead: entry.data.timeToRead,
+                    timeToRead,
                   }}
                   tags={entry.data.tags}
                   bannerImage={entry.data.bannerImage ?? null}

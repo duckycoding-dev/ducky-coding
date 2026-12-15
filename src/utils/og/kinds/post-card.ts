@@ -1,6 +1,6 @@
 import { getCollection, getEntry } from 'astro:content';
 
-import { formatReadTime } from '../../read-time/read-time.ts';
+import { estimateReadTime, formatReadTime } from '../../read-time/read-time.ts';
 import { renderCardShell, TITLE_BOX } from '../card-shell.ts';
 import type { OgCardKind, OgRenderContext } from '../types.ts';
 import { pickChips } from './post-rules.ts';
@@ -42,6 +42,7 @@ export const postCardKind: OgCardKind = {
     const topicTitle = topicEntry?.data.title ?? post.data.topic.id;
 
     const { title, tags, timeToRead } = post.data;
+    const resolvedReadTime = timeToRead ?? estimateReadTime(post.body ?? '');
     const fitted = await ctx.fitTitle(title, TITLE_BOX);
 
     return renderCardShell({
@@ -49,7 +50,7 @@ export const postCardKind: OgCardKind = {
       title: fitted.text,
       titleFontSize: fitted.fontSize,
       chips: pickChips(topicTitle, tags),
-      trailing: formatReadTime(timeToRead),
+      trailing: formatReadTime(resolvedReadTime),
       logoPath: ctx.logoPath,
       width: ctx.width,
       height: ctx.height,

@@ -62,45 +62,47 @@ export const GET: APIRoute = async () => {
   ]);
 
   const posts: SearchIndexPost[] = await Promise.all(
-    publishedPosts.map(async ({ entry, slug, topic, publishedAtMs }) => {
-      const sortedTags = sortTagsCaseInsensitive(entry.data.tags);
-      const presentation = getPostCardPresentation({
-        publishedAt: publishedAtMs,
-        createdAt: entry.data.createdAt,
-        timeToRead: entry.data.timeToRead,
-        tags: sortedTags,
-        author: entry.data.author,
-      });
+    publishedPosts.map(
+      async ({ entry, slug, topic, publishedAtMs, timeToRead }) => {
+        const sortedTags = sortTagsCaseInsensitive(entry.data.tags);
+        const presentation = getPostCardPresentation({
+          publishedAt: publishedAtMs,
+          createdAt: entry.data.createdAt,
+          timeToRead,
+          tags: sortedTags,
+          author: entry.data.author,
+        });
 
-      const thumbSource = entry.data.bannerImage ?? DuckyCodingLogo;
-      const thumb = await buildResponsiveThumbnail(thumbSource, [300, 600]);
+        const thumbSource = entry.data.bannerImage ?? DuckyCodingLogo;
+        const thumb = await buildResponsiveThumbnail(thumbSource, [300, 600]);
 
-      return {
-        slug,
-        title: entry.data.title,
-        summary: entry.data.summary,
-        searchableBody: stripMarkdownForSearch(
-          cleanMdxForRss(entry.body ?? ''),
-        ),
-        author: entry.data.author,
-        authorLabel: presentation.authorLabel,
-        topicTitle: topic.data.title,
-        tags: sortedTags,
-        visibleTags: presentation.visibleTags,
-        hiddenTags: presentation.hiddenTags,
-        hiddenTagsLabel: presentation.hiddenTagsLabel,
-        publishedAt: publishedAtMs,
-        publicationDateIso: presentation.publicationDate.toISOString(),
-        publicationDateLabel: presentation.publicationDateLabel,
-        readTimeLabel: presentation.readTimeLabel,
-        bannerSrc: thumb.src,
-        bannerSrcSet: thumb.srcSet,
-        bannerWidth: thumb.width,
-        bannerHeight: thumb.height,
-        bannerAlt:
-          entry.data.bannerImageAlt ?? `Banner for ${entry.data.title}`,
-      };
-    }),
+        return {
+          slug,
+          title: entry.data.title,
+          summary: entry.data.summary,
+          searchableBody: stripMarkdownForSearch(
+            cleanMdxForRss(entry.body ?? ''),
+          ),
+          author: entry.data.author,
+          authorLabel: presentation.authorLabel,
+          topicTitle: topic.data.title,
+          tags: sortedTags,
+          visibleTags: presentation.visibleTags,
+          hiddenTags: presentation.hiddenTags,
+          hiddenTagsLabel: presentation.hiddenTagsLabel,
+          publishedAt: publishedAtMs,
+          publicationDateIso: presentation.publicationDate.toISOString(),
+          publicationDateLabel: presentation.publicationDateLabel,
+          readTimeLabel: presentation.readTimeLabel,
+          bannerSrc: thumb.src,
+          bannerSrcSet: thumb.srcSet,
+          bannerWidth: thumb.width,
+          bannerHeight: thumb.height,
+          bannerAlt:
+            entry.data.bannerImageAlt ?? `Banner for ${entry.data.title}`,
+        };
+      },
+    ),
   );
 
   const memes: SearchIndexMeme[] = await Promise.all(

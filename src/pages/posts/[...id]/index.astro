@@ -1,14 +1,17 @@
 ---
 import { getImage, Image } from 'astro:assets';
+import { render } from 'astro:content';
 import type { BlogPosting } from 'schema-dts';
 
 import DuckyCodingLogo from '@assets/images/DuckyCoding_logo.png';
 import Link from '@components/link/Link.astro';
+import RelatedPosts from '@components/related-posts/RelatedPosts.astro';
 import ScrollToTopButton from '@components/scroll-to-top-button/ScrollToTopButton.astro';
+import TableOfContents from '@components/table-of-contents/TableOfContents.astro';
 import Tag from '@components/tag/Tag.astro';
 import HolyGrailLayout from '@layouts/holy-grail-layout/HolyGrailLayout.astro';
 import MarkdownContent from '@layouts/markdown-content/MarkdownContent.astro';
-import { getPublishedPosts } from '@utils/content/content';
+import { getPublishedPosts, getRelatedPosts } from '@utils/content/content';
 import { formatDisplayDate, formatIsoDate } from '@utils/dates/format-date';
 import { WEBSITE_FIRST_PUBLISHING_DATE, WEBSITE_ROOT } from '@utils/globals';
 import { getImageWidths } from '@utils/images/images';
@@ -29,12 +32,16 @@ export async function getStaticPaths() {
 
   return posts.map((post) => ({
     params: { id: decodeURI(post.slug) },
-    props: { post },
+    props: {
+      post,
+      relatedPosts: getRelatedPosts(post, posts, 2),
+    },
   }));
 }
 
-const { post } = Astro.props;
-const { entry, topic, publishedAtMs, updatedAtMs } = post;
+const { post, relatedPosts } = Astro.props;
+const { entry, topic, publishedAtMs, updatedAtMs, timeToRead } = post;
+const { Content, headings } = await render(entry);
 
 const pageUrl = Astro.url.href;
 const topicTitle = topic.data.title;
@@ -213,8 +220,8 @@ const blogPostJsonLd = {
       </p>
       <div>
         <p class='text-center text-base italic'>
-          Read time: {entry.data.timeToRead}
-          {entry.data.timeToRead > 1 ? 'minutes' : 'minute'}
+          Read time: {timeToRead}
+          {timeToRead > 1 ? 'minutes' : 'minute'}
         </p>
         {
           publishedAtMs ? (
@@ -249,7 +256,8 @@ const blogPostJsonLd = {
       }
     </footer>
   </section>
-  <MarkdownContent entry={entry} />
+  <TableOfContents headings={headings} />
+  <MarkdownContent Content={Content} />
   {
     updatedAtMs && updatedAtMs !== publishedAtMs ? (
       <p class='mt-8 text-center text-base italic'>
@@ -267,5 +275,12 @@ const blogPostJsonLd = {
       </p>
     ) : null
   }
+  <RelatedPosts posts={relatedPosts} />
   <ScrollToTopButton target='#post-title' />
+
+  <script>
+    import { initPostReading } from '@utils/scripts/postReading';
+
+    initPostReading();
+  </script>
 </HolyGrailLayout>

@@ -1,6 +1,7 @@
 ---
 import '@styles/markdown.css';
 
+import type { AstroComponentFactory } from 'astro/runtime/server/index.js';
 import type { HTMLAttributes } from 'astro/types';
 import type { CollectionEntry } from 'astro:content';
 import { render } from 'astro:content';
@@ -8,18 +9,28 @@ import { cn } from '@libs/cn';
 
 import { MarkdownComponents } from '@components/markdown';
 
-export interface MarkdownContentProps extends HTMLAttributes<'article'> {
-  entry: CollectionEntry<'posts'> | CollectionEntry<'memes'>;
-}
+export type MarkdownContentProps = HTMLAttributes<'article'> &
+  (
+    | {
+        entry: CollectionEntry<'posts'> | CollectionEntry<'memes'>;
+        Content?: undefined;
+      }
+    | {
+        entry?: undefined;
+        Content: AstroComponentFactory;
+      }
+  );
 
 type Props = MarkdownContentProps;
 
-const { entry, class: className, ...props }: Props = Astro.props;
+const {
+  entry,
+  Content: providedContent,
+  class: className,
+  ...props
+}: Props = Astro.props;
 
-// const { Content, headings } = await render(entry);
-const { Content } = await render(entry);
-
-// if this is not working for some reasons, check mdx v4 changelogs
+const Content = providedContent ?? (await render(entry)).Content;
 ---
 
 <article class={cn('markdown-content min-w-0', className)} {...props}>

@@ -16,9 +16,10 @@ export const createPostContentSchema = (image: SchemaContext['image']) =>
     author: z.string().min(1).default('DuckyCoding'),
     topic: reference('topics'),
     language: z.string().min(1).default('en'),
-    timeToRead: z.number().int().min(1).default(1), // value representing minutes
+    timeToRead: z.number().int().min(1).optional(), // minutes; auto-estimated from body when omitted
     status: ContentStatusSchema,
     tags: z.array(z.string().min(1)).min(1),
+    relatedPosts: z.array(reference('posts')).optional(),
     isFeatured: z.boolean().default(false),
     createdAt: z.coerce.date(),
     publishedAt: z.coerce.date().optional(),

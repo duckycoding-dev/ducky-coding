@@ -1,0 +1,79 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+import { Icon } from 'astro-icon/components';
+import { cn } from '@libs/cn';
+
+import PostCard from '@components/card/PostCard.astro';
+import Link from '@components/link/Link.astro';
+import type { EnrichedPost } from '@utils/content/content';
+
+export interface RelatedPostsProps {
+  posts: EnrichedPost[];
+}
+
+interface Props extends HTMLAttributes<'section'>, RelatedPostsProps {}
+
+const { posts, class: className, ...props }: Props = Astro.props;
+---
+
+<section
+  aria-labelledby='related-posts-heading'
+  class={cn('mx-auto mt-12 max-w-4xl', className)}
+  {...props}
+>
+  {
+    posts.length > 0 && (
+      <>
+        <h2
+          id='related-posts-heading'
+          class='border-comic border-secondary from-accent-200 to-accent2-200 shadow-comic mb-4 rounded-xl border-4 bg-gradient-to-br px-4 py-2 text-2xl font-extrabold'
+        >
+          Keep reading
+        </h2>
+        <ul class='grid gap-6'>
+          {posts.map(({ entry, slug, timeToRead }) => (
+            <li>
+              <PostCard
+                class='block'
+                widths={[300, 450, 600, 900]}
+                sizes='(max-width: 511px) calc(100vw - 2rem), (max-width: 1300px) 36vw, 460px'
+                post={{
+                  slug,
+                  title: entry.data.title,
+                  summary: entry.data.summary,
+                  author: entry.data.author,
+                  createdAt: entry.data.createdAt,
+                  publishedAt: entry.data.publishedAt,
+                  timeToRead,
+                }}
+                tags={entry.data.tags}
+                bannerImage={entry.data.bannerImage ?? null}
+                imageAlt={
+                  entry.data.bannerImageAlt ??
+                  `Banner image for ${entry.data.title}`
+                }
+                loading='lazy'
+              />
+            </li>
+          ))}
+        </ul>
+      </>
+    )
+  }
+
+  <aside
+    class='border-comic border-secondary bg-primary-200 shadow-comic mt-8 flex flex-wrap items-center justify-between gap-4 rounded-xl px-5 py-4'
+  >
+    <p class='text-secondary text-sm font-semibold md:text-base'>
+      Enjoyed this article? Get new posts straight in your reader.
+    </p>
+    <Link
+      href='/rss.xml'
+      variant='contained'
+      class='bg-accent3 hover:bg-accent3-600 text-secondary inline-flex items-center gap-2 px-4 py-2 text-sm font-bold'
+    >
+      <Icon name='mdi:rss' size={18} aria-hidden='true' />
+      Subscribe via RSS
+    </Link>
+  </aside>
+</section>

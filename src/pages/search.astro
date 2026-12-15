@@ -196,7 +196,7 @@ const searchJsonLd = {
             <section class='mb-8'>
               <h2 class='text-secondary mb-4 text-2xl font-extrabold'>Posts</h2>
               <ul class='grid gap-6'>
-                {initialPosts.map(({ entry, slug }, i) => (
+                {initialPosts.map(({ entry, slug, timeToRead }, i) => (
                   <li>
                     <PostCard
                       class='block'
@@ -209,7 +209,7 @@ const searchJsonLd = {
                         author: entry.data.author,
                         createdAt: entry.data.createdAt,
                         publishedAt: entry.data.publishedAt,
-                        timeToRead: entry.data.timeToRead,
+                        timeToRead,
                       }}
                       tags={sortTagsCaseInsensitive(entry.data.tags)}
                       bannerImage={entry.data.bannerImage ?? null}
