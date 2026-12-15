@@ -1,94 +1,134 @@
 import { describe, expect, it } from 'vitest';
 
-import { SearchParamsSchema } from '../src/db/features/search/search.types.ts';
+import {
+  parseSearchParams,
+  parseUrlSearchParams,
+} from '../src/utils/search/search-params.ts';
 
-// Characterization tests: these lock in what the schema does TODAY, including
-// the sharp edges. A test failing here means /search's contract changed.
-describe('SearchParamsSchema', () => {
+describe('parseSearchParams', () => {
   it('applies defaults when nothing is provided', () => {
-    const result = SearchParamsSchema.safeParse({});
+    const result = parseSearchParams({});
 
     expect(result.success).toBe(true);
-    expect(result.data).toEqual({
-      type: 'all',
-      page: 1,
-      pageSize: 20,
-    });
+    if (result.success) {
+      expect(result.data).toEqual({
+        type: 'all',
+        page: 1,
+        pageSize: 20,
+      });
+    }
   });
 
   it('leaves q, tags and topics undefined when absent', () => {
-    const result = SearchParamsSchema.safeParse({});
+    const result = parseSearchParams({});
 
-    expect(result.data?.q).toBeUndefined();
-    expect(result.data?.tags).toBeUndefined();
-    expect(result.data?.topics).toBeUndefined();
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.q).toBeUndefined();
+      expect(result.data.tags).toBeUndefined();
+      expect(result.data.topics).toBeUndefined();
+    }
   });
 
   it('splits a comma list and drops empty segments', () => {
-    const result = SearchParamsSchema.safeParse({ tags: 'a,,b' });
+    const result = parseSearchParams({ tags: 'a,,b' });
 
     expect(result.success).toBe(true);
-    expect(result.data?.tags).toEqual(['a', 'b']);
+    if (result.success) {
+      expect(result.data.tags).toEqual(['a', 'b']);
+    }
   });
 
   it('splits topics the same way as tags', () => {
-    const result = SearchParamsSchema.safeParse({ topics: 'astro,,html' });
+    const result = parseSearchParams({ topics: 'astro,,html' });
 
-    expect(result.data?.topics).toEqual(['astro', 'html']);
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.topics).toEqual(['astro', 'html']);
+    }
   });
 
-  it('rejects an empty tags string (empty array fails min(1))', () => {
-    expect(SearchParamsSchema.safeParse({ tags: '' }).success).toBe(false);
+  it('rejects an empty tags string', () => {
+    expect(parseSearchParams({ tags: '' }).success).toBe(false);
   });
 
   it('rejects a tags string of only separators', () => {
-    expect(SearchParamsSchema.safeParse({ tags: ',,' }).success).toBe(false);
+    expect(parseSearchParams({ tags: ',,' }).success).toBe(false);
   });
 
-  it('rejects an empty q (min(1))', () => {
-    expect(SearchParamsSchema.safeParse({ q: '' }).success).toBe(false);
+  it('rejects an empty q', () => {
+    expect(parseSearchParams({ q: '' }).success).toBe(false);
   });
 
   it('rejects an unknown type', () => {
-    expect(SearchParamsSchema.safeParse({ type: 'bogus' }).success).toBe(false);
+    expect(parseSearchParams({ type: 'bogus' }).success).toBe(false);
   });
 
-  it.each(['post', 'meme', 'all'])('accepts type=%s', (type) => {
-    const result = SearchParamsSchema.safeParse({ type });
+  it.each(['post', 'meme', 'all'] as const)('accepts type=%s', (type) => {
+    const result = parseSearchParams({ type });
 
     expect(result.success).toBe(true);
-    expect(result.data?.type).toBe(type);
+    if (result.success) {
+      expect(result.data.type).toBe(type);
+    }
   });
 
   it('coerces a numeric page string', () => {
-    const result = SearchParamsSchema.safeParse({ page: '3' });
+    const result = parseSearchParams({ page: '3' });
 
     expect(result.success).toBe(true);
-    expect(result.data?.page).toBe(3);
+    if (result.success) {
+      expect(result.data.page).toBe(3);
+    }
   });
 
-  it('rejects page=0 (min(1))', () => {
-    expect(SearchParamsSchema.safeParse({ page: '0' }).success).toBe(false);
+  it('rejects page=0', () => {
+    expect(parseSearchParams({ page: '0' }).success).toBe(false);
   });
 
   it('rejects a non-integer page', () => {
-    expect(SearchParamsSchema.safeParse({ page: '1.5' }).success).toBe(false);
+    expect(parseSearchParams({ page: '1.5' }).success).toBe(false);
   });
 
   it('accepts pageSize at the 100 boundary', () => {
-    const result = SearchParamsSchema.safeParse({ pageSize: '100' });
+    const result = parseSearchParams({ pageSize: '100' });
 
     expect(result.success).toBe(true);
-    expect(result.data?.pageSize).toBe(100);
+    if (result.success) {
+      expect(result.data.pageSize).toBe(100);
+    }
   });
 
-  // Deliberate characterization of a sharp edge: pageSize is NOT clamped.
-  // Over the max the whole parse fails, so searchService returns
-  // { success: false } and /search renders its error state instead of
-  // silently capping at 100. Changing this is a product decision.
-  it('FAILS rather than clamping when pageSize exceeds 100', () => {
-    const result = SearchParamsSchema.safeParse({ pageSize: '101' });
+  it('fails rather than clamping when pageSize exceeds 100', () => {
+    expect(parseSearchParams({ pageSize: '101' }).success).toBe(false);
+  });
+});
 
-    expect(result.success).toBe(false);
+describe('parseUrlSearchParams', () => {
+  it('merges repeated and comma-separated tags and topics', () => {
+    const urlParams = new URLSearchParams(
+      'q=astro&tags=HTML,CSS&tags=HTML&topics=Astro&type=post&page=2&pageSize=10',
+    );
+    const result = parseUrlSearchParams(urlParams);
+
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data).toEqual({
+        q: 'astro',
+        tags: ['HTML', 'CSS'],
+        topics: ['Astro'],
+        type: 'post',
+        page: 2,
+        pageSize: 10,
+      });
+    }
+  });
+
+  it('ignores whitespace-only q params', () => {
+    const result = parseUrlSearchParams(new URLSearchParams('q=%20%20'));
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.q).toBeUndefined();
+    }
   });
 });

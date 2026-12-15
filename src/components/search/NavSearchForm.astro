@@ -6,10 +6,10 @@ import { cn } from '@libs/cn';
 /**
  * The header's search entry point.
  *
- * A plain GET form with no JavaScript, which is exactly what the backend
- * expects: `src/pages/search.astro` is `prerender = false`, reads `q` from the
- * query string, and every query is a full page navigation. It therefore works
- * with scripting disabled.
+ * A plain GET form with no JavaScript. Navigating to `/search?q=...` loads the
+ * statically prerendered search page, which reads `q` from the URL and filters
+ * against `/search-index.json` client-side (and still lists all content when
+ * scripting is disabled).
  */
 interface Props extends HTMLAttributes<'form'> {
   /**
