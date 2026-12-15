@@ -184,10 +184,9 @@ const seoProps = buildPageSeo({
   keywords: 'DuckyCoding, search, posts, memes',
 });
 
-// noindex pages with search params (thin content)
+// noindex pages with search params (thin content), while allowing crawlers to follow links
 if (hasSearchParams) {
   seoProps.noindex = true;
-  seoProps.nofollow = true;
 }
 
 // Override canonical
@@ -380,7 +379,7 @@ const searchJsonLd = {
                     bannerImage={post.processedImage ?? null}
                     imageAlt={`Banner for ${post.title}`}
                     loading={i < 4 ? 'eager' : 'lazy'}
-                    fetchPriority={i < 4 ? 'high' : 'auto'}
+                    fetchPriority={i === 0 ? 'high' : undefined}
                   />
                 </li>
               ))}
@@ -638,7 +637,9 @@ const searchJsonLd = {
     function removePill(tag: string): void {
       // Uncheck in dialog
       document
-        .querySelectorAll<HTMLInputElement>(`[data-tag-value="${tag}"]`)
+        .querySelectorAll<HTMLInputElement>(
+          `[data-tag-value="${CSS.escape(tag)}"]`,
+        )
         .forEach((cb) => {
           cb.checked = false;
         });
@@ -692,7 +693,7 @@ const searchJsonLd = {
           if (topic) {
             document
               .querySelectorAll<HTMLInputElement>(
-                `[data-topic-value="${topic}"]`,
+                `[data-topic-value="${CSS.escape(topic)}"]`,
               )
               .forEach((cb) => {
                 cb.checked = checkbox.checked;

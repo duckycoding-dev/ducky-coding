@@ -14,6 +14,7 @@ import { PostsService } from '@db/features/posts/posts.service';
 import { TopicsService } from '@db/features/topics/topics.service';
 import HolyGrailLayout from '@layouts/holy-grail-layout/HolyGrailLayout.astro';
 import MarkdownContent from '@layouts/markdown-content/MarkdownContent.astro';
+import { formatDisplayDate, formatIsoDate } from '@utils/dates/format-date';
 import { WEBSITE_FIRST_PUBLISHING_DATE, WEBSITE_ROOT } from '@utils/globals';
 import { getImageWidths, matchImageFromGlobImport } from '@utils/images/images';
 import { DuckyCodingBlog } from '@utils/json-ld/blog';
@@ -84,13 +85,14 @@ const pageUrl = Astro.url.href;
 const topicFromDb = await TopicsService.getTopic(entry.data.topicTitle);
 const topicSlug = topicFromDb?.slug ?? entry.data.topicTitle.toLowerCase();
 
+const publishedTimestamp = postFromDb?.publishedAt ?? postFromDb?.createdAt;
+const modifiedTimestamp = postFromDb?.updatedAt ?? publishedTimestamp;
+
 const publishedAt = new Date(
-  postFromDb?.createdAt || WEBSITE_FIRST_PUBLISHING_DATE,
+  publishedTimestamp || WEBSITE_FIRST_PUBLISHING_DATE,
 ).toISOString();
 const modifiedAt = new Date(
-  postFromDb?.updatedAt ||
-    postFromDb?.createdAt ||
-    WEBSITE_FIRST_PUBLISHING_DATE,
+  modifiedTimestamp || WEBSITE_FIRST_PUBLISHING_DATE,
 ).toISOString();
 
 const author = AuthorPerson(entry.data.author);
@@ -212,14 +214,8 @@ const blogPostJsonLd = {
         ? 'Davide Milan'
         : entry.data.author,
     article: {
-      publishedTime: new Date(
-        postFromDb?.createdAt || WEBSITE_FIRST_PUBLISHING_DATE,
-      ).toISOString(),
-      modifiedTime: new Date(
-        postFromDb?.updatedAt ||
-          postFromDb?.createdAt ||
-          WEBSITE_FIRST_PUBLISHING_DATE,
-      ).toISOString(),
+      publishedTime: publishedAt,
+      modifiedTime: modifiedAt,
       section: entry.data.topicTitle,
       authors: [entry.data.author],
       tags: entry.data.tags,
@@ -243,12 +239,13 @@ const blogPostJsonLd = {
           title={entry.data.topicTitle}
           loading={'eager'}
           fetchpriority={'high'}
-          decoding={'async'}
+          decoding={'sync'}
           class='border-secondary aspect-video justify-self-center border-6 object-cover'
           widths={getImageWidths(processedImage.width)}
           sizes={`
-            (max-width: 767px) calc(80vw - 4rem), 
-            (max-width: 1300px) calc(80vw - 6rem), 1150px,
+            (max-width: 767px) calc(80vw - 4rem),
+            (max-width: 1300px) calc(80vw - 6rem),
+            1150px
           `}
         />
       ) : null
@@ -275,9 +272,12 @@ const blogPostJsonLd = {
           {entry.data.timeToRead > 1 ? 'minutes' : 'minute'}
         </p>
         {
-          postFromDb?.createdAt ? (
+          publishedTimestamp ? (
             <p class='text-center text-base italic'>
-              {`Published on: ${new Date(postFromDb.createdAt).toLocaleDateString()}`}
+              Published on:{' '}
+              <time datetime={formatIsoDate(publishedTimestamp)}>
+                {formatDisplayDate(publishedTimestamp)}
+              </time>
             </p>
           ) : null
         }
@@ -288,7 +288,7 @@ const blogPostJsonLd = {
             {entry.data.topicTitle && (
               <Link
                 variant='contained'
-                href={`/topics/${entry.data.topicTitle.toLowerCase()}`}
+                href={`/topics/${topicSlug}`}
                 class='border-secondary rounded-full border-none p-0'
               >
                 <Tag color='accent'>{entry.data.topicTitle}</Tag>
@@ -312,13 +312,19 @@ const blogPostJsonLd = {
   </section>
   <MarkdownContent entry={entry} />
   {
-    postFromDb?.updatedAt && postFromDb.updatedAt !== postFromDb?.createdAt ? (
+    modifiedTimestamp && modifiedTimestamp !== publishedTimestamp ? (
       <p class='mt-8 text-center text-base italic'>
-        {`Last updated on: ${new Date(postFromDb.updatedAt).toLocaleDateString()}`}
+        Last updated on:{' '}
+        <time datetime={formatIsoDate(modifiedTimestamp)}>
+          {formatDisplayDate(modifiedTimestamp)}
+        </time>
       </p>
-    ) : postFromDb?.createdAt ? (
+    ) : publishedTimestamp ? (
       <p class='mt-8 text-center text-base italic'>
-        {`Published on: ${new Date(postFromDb.createdAt).toLocaleDateString()}`}
+        Published on:{' '}
+        <time datetime={formatIsoDate(publishedTimestamp)}>
+          {formatDisplayDate(publishedTimestamp)}
+        </time>
       </p>
     ) : null
   }

@@ -142,6 +142,28 @@ describe('searchPosts — tag aggregation', () => {
     expect(results).toHaveLength(2);
     expect(results.map((r) => r.tags)).toEqual([['Astro'], ['Astro']]);
   });
+
+  it('returns tags in deterministic alphabetical order regardless of insertion order', async () => {
+    await seedPost({
+      slug: 'ordered',
+      tags: ['Web Development', 'HTML', 'a11y'],
+    });
+
+    const { results } = await SearchRepository.searchPosts(params(), db);
+
+    expect(results[0]?.tags).toEqual(['HTML', 'Web Development', 'a11y']);
+  });
+
+  it('preserves commas inside tag names without splitting them', async () => {
+    await seedPost({
+      slug: 'comma-tag',
+      tags: ['HTML, CSS & JS', 'Astro'],
+    });
+
+    const { results } = await SearchRepository.searchPosts(params(), db);
+
+    expect(results[0]?.tags).toEqual(['Astro', 'HTML, CSS & JS']);
+  });
 });
 
 // ---------------------------------------------------------------------------

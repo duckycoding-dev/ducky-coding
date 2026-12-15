@@ -73,17 +73,39 @@ const prevAndPostMetaLinks: Partial<MetaLink>[] = [];
 if (prevPost) {
   prevAndPostMetaLinks.push({
     rel: 'prev',
-    href: `${WEBSITE_ROOT}/memes/${prevPost.slug}`,
+    href: new URL(prevPost.slug, WEBSITE_ROOT).href,
   });
 }
 if (nextPost) {
   prevAndPostMetaLinks.push({
     rel: 'next',
-    href: `${WEBSITE_ROOT}/memes/${nextPost.slug}`,
+    href: new URL(nextPost.slug, WEBSITE_ROOT).href,
   });
 }
 
 const pageUrl = Astro.url.href;
+
+const memeSeo = buildPageSeo({
+  title: `${title} - meme`,
+  ogTitle: title,
+  description: `${title} — a programming meme by ${author}. Part of DuckyCoding's collection of developer humor and tech jokes.`,
+  pageUrl,
+  keywords: `meme, ${title}, ${author}, programming ${author === 'DuckyCoding' ? ',DuckyCoding' : ''}`,
+  ...(processedImage && {
+    image: {
+      src: processedImage.src,
+      width: processedImage.width,
+      height: processedImage.height,
+      format: processedImage.format,
+      alt: imageAlt || "DuckyCoding's logo",
+    },
+  }),
+});
+
+memeSeo.extend = {
+  ...memeSeo.extend,
+  link: prevAndPostMetaLinks,
+};
 
 const memeJsonLd = {
   item: MemeJsonLd({
@@ -100,43 +122,7 @@ const memeJsonLd = {
 };
 ---
 
-<HolyGrailLayout
-  seoProps={{
-    ...buildPageSeo({
-      title: `${title} - meme`,
-      ogTitle: title,
-      description: `${title} — a programming meme by ${author}. Part of DuckyCoding's collection of developer humor and tech jokes.`,
-      pageUrl,
-      keywords: `meme, ${title}, ${author}, programming ${author === 'DuckyCoding' ? ',DuckyCoding' : ''}`,
-      ...(processedImage && {
-        image: {
-          src: processedImage.src,
-          width: processedImage.width,
-          height: processedImage.height,
-          format: processedImage.format,
-          alt: imageAlt || "DuckyCoding's logo",
-        },
-      }),
-      article: {
-        publishedTime: new Date(createdAt).toISOString(),
-        modifiedTime: new Date(createdAt).toISOString(),
-        section: 'Web Development',
-        authors: [author],
-        tags: tags ?? [],
-      },
-    }),
-    extend: {
-      meta: [
-        {
-          name: 'keywords',
-          content: `meme, ${title}, ${author}, programming ${author === 'DuckyCoding' ? ',DuckyCoding' : ''}`,
-        },
-      ],
-      link: prevAndPostMetaLinks,
-    },
-  }}
-  jsonLd={memeJsonLd}
->
+<HolyGrailLayout seoProps={memeSeo} jsonLd={memeJsonLd}>
   <h1
     class='text-secondary border-accent mb-8 border-b-5 pb-3 text-center text-3xl font-extrabold md:text-4xl'
   >
@@ -153,13 +139,14 @@ const memeJsonLd = {
           alt={imageAlt}
           widths={getImageWidths(processedImage.width)}
           sizes={`
-            (max-width: 767px) calc(80vw - 4rem), 
-            (max-width: 896px) calc(80vw - 6rem), 896px,
-            `}
+            (max-width: 767px) calc(80vw - 4rem),
+            (max-width: 896px) calc(80vw - 6rem),
+            896px
+          `}
           class='block max-h-[70vh] object-contain'
           fetchpriority='high'
           loading='eager'
-          decoding='async'
+          decoding='sync'
         />
       </MemeContainer>
     ) : null

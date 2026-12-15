@@ -32,7 +32,7 @@ const {
   class: className,
   loading = 'lazy',
   imageAlt,
-  fetchPriority = 'auto',
+  fetchPriority,
   sizes,
   widths,
 }: Props = Astro.props;
@@ -77,7 +77,7 @@ const {
         widths={widths}
         sizes={sizes}
         loading={loading}
-        decoding='async'
+        decoding={loading === 'eager' ? 'sync' : 'async'}
         class='post-card-image h-full w-full object-cover'
         fetchpriority={fetchPriority}
       />

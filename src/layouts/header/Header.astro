@@ -48,7 +48,10 @@ const currentPath = Astro.url.pathname;
           title={'DuckyCoding'}
           src={DuckyCodingLogo}
           width={38}
+          height={38}
           densities={IMAGE_DENSITIES}
+          loading='eager'
+          decoding='sync'
           class='max-w-none'
         />
       </Link>

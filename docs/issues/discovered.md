@@ -136,32 +136,6 @@ the scripts entirely is also defensible, since nothing uses them.
 
 ---
 
-### BUG-002 — the `outlined` link variant's own text colour fails contrast
-
-**Severity:** low
-**Status:** open — latent, nothing renders it today
-
-`Link`'s `outlined` variant sets `text-accent` (`#ff3de9`), which measures
-**2.96:1** against white — well under the 4.5:1 AA threshold for normal text and
-under 3:1 even for large text.
-
-It does not fail any audit today because all four call sites
-(`src/pages/index.astro:160,307,316,325`) override it with `text-secondary`. That
-is the tell: the variant's default colour is simultaneously dead and wrong, so the
-first call site that trusts it inherits a failure.
-
-Fix by making `text-accent-800` (`#a30091`, 7.08:1 on white) the variant's colour,
-matching what `default` now uses, then dropping the redundant `text-secondary`
-overrides — or by removing the colour from the variant so call sites must choose.
-
-Related: the `default` variant had the same defect and was fixed by moving from
-`accent-700` (4.06:1 on `primary-500`) to `accent-800`. `accent-700` remains in use
-on large headings, where 4.06:1 clears the 3:1 large-text threshold.
-
-**Affected files:** `src/components/link/Link.astro`, `src/pages/index.astro`
-
----
-
 ### CLEANUP-005 — Netlify `NODE_VERSION` overrides and contradicts `.nvmrc`
 
 **Severity:** low

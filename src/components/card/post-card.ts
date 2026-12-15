@@ -1,13 +1,7 @@
+import { formatDisplayDate } from '@utils/dates/format-date';
 import { formatReadTime } from '@utils/read-time/read-time';
 
 const MAX_VISIBLE_TAGS = 2;
-
-const publicationDateFormatter = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
 
 interface PostCardPresentationInput {
   publishedAt: number | null;
@@ -31,7 +25,7 @@ export const getPostCardPresentation = ({
 
   return {
     publicationDate,
-    publicationDateLabel: publicationDateFormatter.format(publicationDate),
+    publicationDateLabel: formatDisplayDate(publicationDate),
     readTimeLabel: formatReadTime(timeToRead, 'long'),
     visibleTags,
     hiddenTags,

@@ -180,19 +180,6 @@ const topicPageJsonLd = {
         alt: processedTopic.image?.alt ?? "DuckyCoding's logo",
       },
     }),
-    article: {
-      publishedTime: WEBSITE_FIRST_PUBLISHING_DATE,
-      modifiedTime: lastPostDateAsISOString,
-      section: 'Web Development',
-      authors: ['DuckyCoding', 'Davide'],
-      tags: [
-        `${processedTopic.title}`,
-        `posts about ${processedTopic.title}`,
-        'posts',
-        `${processedTopic.title} news`,
-        'DuckyCoding',
-      ],
-    },
   })}
   jsonLd={topicPageJsonLd}
 >
@@ -218,7 +205,7 @@ const topicPageJsonLd = {
                 <li>
                   <PostCard
                     class='block'
-                    widths={[300, 600, 900, 1200, 1500]}
+                    widths={[300, 450, 600, 900, 1200, 1500]}
                     sizes='(max-width: 511px) calc(100vw - 2rem), (max-width: 1300px) 36vw, 460px'
                     post={post}
                     tags={tags}
@@ -226,7 +213,7 @@ const topicPageJsonLd = {
                       processedBannerImage || processedTopic.imageSrc || null
                     }
                     loading={index < 4 ? 'eager' : 'lazy'}
-                    fetchPriority={index < 4 ? 'high' : 'auto'}
+                    fetchPriority={index === 0 ? 'high' : undefined}
                   />
                 </li>
               );

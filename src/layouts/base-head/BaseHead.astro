@@ -46,11 +46,9 @@ const seoPropsWithDefaults: SEOProps = {
     },
     optional: {
       locale: seoProps?.openGraph?.optional?.locale || 'en_US',
-      localeAlternate: seoProps?.openGraph?.optional?.localeAlternate || [
-        'en_GB',
-      ],
+      localeAlternate: seoProps?.openGraph?.optional?.localeAlternate,
       siteName: seoProps?.openGraph?.optional?.siteName || 'DuckyCoding',
-      determiner: seoProps?.openGraph?.optional?.determiner || 'the',
+      determiner: seoProps?.openGraph?.optional?.determiner,
       description: seoProps?.openGraph?.optional?.description,
       audio: seoProps?.openGraph?.optional?.audio,
       video: seoProps?.openGraph?.optional?.video,
@@ -82,7 +80,6 @@ const seoPropsWithDefaults: SEOProps = {
 };
 ---
 
-<meta charset='utf-8' />
 <link
   rel='alternate'
   type='application/rss+xml'

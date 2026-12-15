@@ -1,5 +1,4 @@
 User-agent: *
-Disallow: /md/
-Noindex: /md/
+Allow: /
 
-Sitemap: https://duckycoding.dev/sitemap-0.xml
+Sitemap: https://duckycoding.dev/sitemap-index.xml
