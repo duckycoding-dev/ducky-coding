@@ -6,11 +6,12 @@ export type SearchType = 'all' | 'post' | 'meme';
 
 export interface TypeTabsProps {
   activeType: SearchType;
+  formId?: string;
 }
 
-interface Props extends HTMLAttributes<'div'>, TypeTabsProps {}
+interface Props extends HTMLAttributes<'fieldset'>, TypeTabsProps {}
 
-const { activeType, class: className, ...props }: Props = Astro.props;
+const { activeType, formId, class: className, ...props }: Props = Astro.props;
 
 const TYPES: { value: SearchType; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -19,29 +20,24 @@ const TYPES: { value: SearchType; label: string }[] = [
 ];
 ---
 
-<div
-  class={cn('flex gap-2', className)}
-  role='radiogroup'
-  aria-label='Content type'
-  {...props}
->
+<fieldset class={cn('flex gap-2 border-0 p-0', className)} {...props}>
+  <legend class='sr-only'>Content type</legend>
   {
     TYPES.map(({ value, label }) => (
-      <button
-        type='button'
-        role='radio'
-        aria-checked={value === activeType ? 'true' : 'false'}
-        data-type-value={value}
-        data-active={value === activeType ? '' : undefined}
-        class={cn(
-          'border-comic border-secondary rounded-3xl px-4 py-1.5 text-sm font-bold transition-colors',
-          value === activeType
-            ? 'bg-accent text-secondary'
-            : 'bg-primary text-secondary hover:bg-primary-600',
-        )}
-      >
-        {label}
-      </button>
+      <label class='cursor-pointer'>
+        <input
+          type='radio'
+          name='type'
+          form={formId}
+          value={value}
+          checked={value === activeType}
+          data-type-value={value}
+          class='peer sr-only'
+        />
+        <span class='border-comic border-secondary bg-primary text-secondary hover:bg-primary-600 peer-checked:bg-accent peer-focus-visible:ring-accent-800 inline-block rounded-3xl px-4 py-1.5 text-sm font-bold transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-offset-2'>
+          {label}
+        </span>
+      </label>
     ))
   }
-</div>
+</fieldset>
