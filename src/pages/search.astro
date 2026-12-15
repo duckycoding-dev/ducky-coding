@@ -65,6 +65,19 @@ const seoProps = buildPageSeo({
   keywords: 'DuckyCoding, search, posts, memes',
 });
 
+seoProps.extend = {
+  ...seoProps.extend,
+  link: [
+    ...(seoProps.extend?.link ?? []),
+    {
+      rel: 'preload',
+      href: '/search-index.json',
+      as: 'fetch',
+      crossorigin: 'anonymous',
+    },
+  ],
+};
+
 const breadcrumb = buildBreadcrumb([{ name: 'Search', url: pageUrl }], pageUrl);
 
 const searchPageNode: WebPage = {
@@ -90,6 +103,11 @@ const searchJsonLd = {
 ---
 
 <HolyGrailLayout seoProps={seoProps} jsonLd={searchJsonLd}>
+  <script is:inline>
+    if (window.location.search.length > 1) {
+      document.documentElement.dataset.searchHydrating = 'true';
+    }
+  </script>
   <h1
     class='decoration-accent mb-2 text-center text-4xl font-extrabold underline underline-offset-4'
   >
@@ -308,6 +326,12 @@ const searchJsonLd = {
   </script>
 
   <style is:global>
+    html[data-search-hydrating='true'] #search-results-container,
+    html[data-search-hydrating='true'] #search-pagination-container,
+    html[data-search-hydrating='true'] #search-results-summary {
+      visibility: hidden;
+    }
+
     dialog:modal {
       overscroll-behavior: contain;
     }

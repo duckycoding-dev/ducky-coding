@@ -340,7 +340,10 @@ export function initStaticSearch(): void {
   const paginationEl = document.getElementById('search-pagination-container');
   const activeTagsContainer = document.getElementById('active-tags-container');
 
-  if (!searchForm || !summaryEl || !resultsEl || !paginationEl) return;
+  if (!searchForm || !summaryEl || !resultsEl || !paginationEl) {
+    delete document.documentElement.dataset.searchHydrating;
+    return;
+  }
 
   function collectCheckedValues(selector: string, attr: string): string[] {
     const values = new Set<string>();
@@ -716,9 +719,18 @@ export function initStaticSearch(): void {
     void applyUrlParams(new URLSearchParams(window.location.search), false);
   });
 
-  // Initial hydration if URL already carries search parameters
-  const initialParams = new URLSearchParams(window.location.search);
-  if (initialParams.toString().length > 0) {
-    void applyUrlParams(initialParams, false);
+  async function hydrateInitialSearch(): Promise<void> {
+    const initialParams = new URLSearchParams(window.location.search);
+    if (initialParams.toString().length === 0) {
+      delete document.documentElement.dataset.searchHydrating;
+      return;
+    }
+    try {
+      await applyUrlParams(initialParams, false);
+    } finally {
+      delete document.documentElement.dataset.searchHydrating;
+    }
   }
+
+  void hydrateInitialSearch();
 }
