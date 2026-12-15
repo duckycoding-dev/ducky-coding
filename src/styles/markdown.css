@@ -20,6 +20,7 @@
   font-weight: 800;
   border-bottom: 5px solid var(--color-accent);
   line-height: 125%;
+  scroll-margin-top: 5.5rem;
 }
 
 .markdown-content h3,
@@ -31,6 +32,21 @@
   font-weight: 700;
   border-bottom: 3px solid var(--color-accent2-600);
   line-height: 125%;
+  scroll-margin-top: 5.5rem;
+}
+
+.markdown-content .heading-anchor {
+  margin-inline-start: 0.4rem;
+  color: var(--color-accent-800);
+  text-decoration: none;
+  opacity: 0.45;
+  transition: opacity 0.15s ease-in-out;
+}
+
+.markdown-content :is(h2, h3, h4):hover .heading-anchor,
+.markdown-content .heading-anchor:focus-visible {
+  opacity: 1;
+  text-decoration: underline;
 }
 
 .markdown-content h1 {
@@ -111,6 +127,7 @@
   background-color: var(--color-secondary);
   color: var(--color-primary-100);
   padding: 1rem;
+  padding-inline-end: 3.25rem;
   border: 2px solid var(--color-accent2);
   margin: 1rem 0;
   max-width: 100%;
@@ -123,6 +140,116 @@
 .markdown-content pre code {
   padding: 0;
   background-color: transparent;
+}
+
+.markdown-content .code-block-copyable {
+  position: relative;
+  margin: 1rem 0;
+}
+
+.markdown-content .code-block-copyable pre {
+  margin: 0;
+}
+
+.markdown-content .code-copy-control {
+  position: absolute;
+  inset-block-start: 0.5rem;
+  inset-inline-end: 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  z-index: 1;
+}
+
+.markdown-content .code-copy-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 2rem;
+  min-block-size: 2rem;
+  padding: 0.35rem;
+  border: 2px solid var(--color-accent2);
+  border-radius: 0.5rem;
+  background-color: color-mix(in srgb, var(--color-secondary) 92%, white);
+  color: var(--color-primary-100);
+  cursor: pointer;
+  transition:
+    opacity 0.15s ease-in-out,
+    background-color 0.15s ease-in-out,
+    color 0.15s ease-in-out;
+}
+
+.markdown-content .code-copy-button:hover,
+.markdown-content .code-copy-button:focus-visible {
+  background-color: var(--color-accent2);
+  color: var(--color-secondary);
+}
+
+.markdown-content .code-copy-button[data-copied] {
+  background-color: var(--color-success);
+  border-color: var(--color-secondary);
+  color: var(--color-secondary);
+}
+
+.markdown-content .code-copy-button[data-failed] {
+  background-color: var(--color-danger);
+  border-color: var(--color-primary-100);
+  color: var(--color-primary-100);
+}
+
+.markdown-content .code-copy-icon {
+  display: inline-flex;
+}
+
+.markdown-content .code-copy-icon--check {
+  display: none;
+}
+
+.markdown-content .code-copy-button[data-copied] .code-copy-icon--copy {
+  display: none;
+}
+
+.markdown-content .code-copy-button[data-copied] .code-copy-icon--check {
+  display: inline-flex;
+}
+
+.markdown-content .code-copy-tip {
+  order: -1;
+  padding: 0.2rem 0.5rem;
+  border: 2px solid var(--color-secondary);
+  border-radius: 0.375rem;
+  background-color: var(--color-accent3);
+  color: var(--color-secondary);
+  font-size: 0.75rem;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s ease-in-out;
+}
+
+.markdown-content .code-copy-tip:empty {
+  padding: 0;
+  border-width: 0;
+}
+
+.markdown-content .code-copy-button[data-copied] + .code-copy-tip,
+.markdown-content .code-copy-button[data-failed] + .code-copy-tip {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .markdown-content .code-copy-button {
+    opacity: 0;
+  }
+
+  .markdown-content .code-block-copyable:hover .code-copy-button,
+  .markdown-content .code-block-copyable:focus-within .code-copy-button,
+  .markdown-content .code-copy-button:focus-visible,
+  .markdown-content .code-copy-button[data-copied],
+  .markdown-content .code-copy-button[data-failed] {
+    opacity: 1;
+  }
 }
 
 .markdown-content kbd {

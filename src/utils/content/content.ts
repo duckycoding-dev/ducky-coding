@@ -1,5 +1,8 @@
 import { type CollectionEntry, getCollection, getEntry } from 'astro:content';
 
+import { estimateReadTime } from '@utils/read-time/read-time';
+import { selectRelatedPosts } from './related-posts';
+
 export type PostEntry = CollectionEntry<'posts'>;
 export type TopicEntry = CollectionEntry<'topics'>;
 export type MemeEntry = CollectionEntry<'memes'>;
@@ -10,6 +13,7 @@ export interface EnrichedPost {
   topic: TopicEntry;
   publishedAtMs: number;
   updatedAtMs: number;
+  timeToRead: number;
 }
 
 export interface EnrichedTopic {
@@ -53,6 +57,8 @@ export async function getPublishedPosts(): Promise<EnrichedPost[]> {
     const createdAtMs = entry.data.createdAt.getTime();
     const publishedAtMs = entry.data.publishedAt?.getTime() ?? createdAtMs;
     const updatedAtMs = entry.data.updatedAt?.getTime() ?? publishedAtMs;
+    const timeToRead =
+      entry.data.timeToRead ?? estimateReadTime(entry.body ?? '');
 
     enriched.push({
       entry,
@@ -60,6 +66,7 @@ export async function getPublishedPosts(): Promise<EnrichedPost[]> {
       topic,
       publishedAtMs,
       updatedAtMs,
+      timeToRead,
     });
   }
 
@@ -71,6 +78,28 @@ export async function getPublishedPosts(): Promise<EnrichedPost[]> {
       .toLowerCase()
       .localeCompare(b.entry.data.title.toLowerCase());
   });
+}
+
+export function getRelatedPosts(
+  current: EnrichedPost,
+  allPosts: readonly EnrichedPost[],
+  limit = 2,
+): EnrichedPost[] {
+  const toCandidate = (post: EnrichedPost) => ({
+    post,
+    slug: post.slug,
+    title: post.entry.data.title,
+    topicId: post.topic.id,
+    tags: post.entry.data.tags,
+    publishedAtMs: post.publishedAtMs,
+    manualRelatedSlugs: post.entry.data.relatedPosts?.map((ref) => ref.id),
+  });
+
+  return selectRelatedPosts(
+    toCandidate(current),
+    allPosts.map(toCandidate),
+    limit,
+  ).map((item) => item.post);
 }
 
 export async function getActiveTopics(): Promise<EnrichedTopic[]> {

@@ -114,6 +114,24 @@ const seoPropsWithDefaults: SEOProps = {
 <SEO {...seoPropsWithDefaults} />
 {jsonLd ? <Schema {...jsonLd} /> : null}
 
+{
+  (() => {
+    const cfToken = import.meta.env.PUBLIC_CF_WEB_ANALYTICS_TOKEN?.trim();
+    const isProductionDeploy =
+      import.meta.env.PROD &&
+      (process.env.CONTEXT === undefined ||
+        process.env.CONTEXT === 'production');
+    return cfToken && isProductionDeploy ? (
+      <script
+        is:inline
+        defer
+        src='https://static.cloudflareinsights.com/beacon.min.js'
+        data-cf-beacon={JSON.stringify({ token: cfToken })}
+      />
+    ) : null;
+  })()
+}
+
 <script
   is:inline
   type='speculationrules'

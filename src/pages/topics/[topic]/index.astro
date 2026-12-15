@@ -121,7 +121,7 @@ const topicPageJsonLd = {
           Posts about {topicData.title}
         </h2>
         <ul class='grid gap-6'>
-          {topicPosts.map(({ entry, slug }, index) => (
+          {topicPosts.map(({ entry, slug, timeToRead }, index) => (
             <li>
               <PostCard
                 class='block'
@@ -134,7 +134,7 @@ const topicPageJsonLd = {
                   author: entry.data.author,
                   createdAt: entry.data.createdAt,
                   publishedAt: entry.data.publishedAt,
-                  timeToRead: entry.data.timeToRead,
+                  timeToRead,
                 }}
                 tags={entry.data.tags}
                 bannerImage={entry.data.bannerImage ?? topicData.image ?? null}
