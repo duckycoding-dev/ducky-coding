@@ -115,13 +115,6 @@ const topicsPageJsonLd = {
       'Explore web development topics on DuckyCoding — tutorials and articles organized by subject, from TypeScript to frontend architecture.',
     pageUrl,
     keywords: 'DuckyCoding, web development, topics, posts',
-    article: {
-      publishedTime: WEBSITE_FIRST_PUBLISHING_DATE,
-      modifiedTime: lastTopicDateAsISOString,
-      section: 'Web Development',
-      authors: ['DuckyCoding', 'Davide'],
-      tags: ['DuckyCoding', 'web development', 'topics', 'posts'],
-    },
   })}
   jsonLd={topicsPageJsonLd}
 >
@@ -154,7 +147,7 @@ const topicsPageJsonLd = {
           slug={topic.slug}
           accentColor={topic.accentColor || undefined}
           loading={index < 4 ? 'eager' : 'lazy'}
-          fetchPriority={index < 4 ? 'high' : 'auto'}
+          fetchPriority={index === 0 ? 'high' : undefined}
         />
       ))
     }

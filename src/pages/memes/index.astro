@@ -5,6 +5,7 @@ import type { ItemList } from 'schema-dts';
 
 import Link from '@components/link/Link.astro';
 import HolyGrailLayout from '@layouts/holy-grail-layout/HolyGrailLayout.astro';
+import { formatDisplayDate, formatIsoDate } from '@utils/dates/format-date';
 import { getImageWidths } from '@utils/images/images';
 import { buildBreadcrumb } from '@utils/json-ld/breadcrumb';
 import { buildGraph } from '@utils/json-ld/graph';
@@ -101,15 +102,6 @@ const memesJsonLd = {
       'A collection of programming memes and developer humor by DuckyCoding. Relatable content for anyone who writes code.',
     pageUrl,
     keywords: 'DuckyCoding, memes, tech, web development, developer',
-    article: {
-      publishedTime: WEBSITE_FIRST_PUBLISHING_DATE,
-      modifiedTime: memes[0]?.data?.createdAt
-        ? new Date(memes[0].data.createdAt).toISOString()
-        : WEBSITE_FIRST_PUBLISHING_DATE,
-      section: "Ducky's tech memes",
-      authors: ['DuckyCoding', 'Davide'],
-      tags: ['DuckyCoding', 'memes', 'tech', 'web development', 'developer'],
-    },
   })}
   jsonLd={memesJsonLd}
 >
@@ -145,22 +137,20 @@ const memesJsonLd = {
                 widths={getImageWidths(meme.processedImage.width)}
                 sizes={`
                   (max-width: 479px) calc(100vw - 4rem),
-                  ((min-width: 480px) and (max-width: 767px)) calc(50vw - 3.75rem),
-                  (min-width: 768px) 25vw,
-                  `}
+                  (min-width: 480px) and (max-width: 767px) calc(50vw - 3.75rem),
+                  (max-width: 1300px) 30vw,
+                  380px
+                `}
                 alt={meme.data.imageAlt || meme.data.title}
-                class='h-full object-cover transition-transform duration-200 group-hover:scale-105'
+                class='h-full w-full object-cover transition-transform duration-200 group-hover:scale-105'
                 loading={index < 4 ? 'eager' : 'lazy'}
-                fetchpriority={index < 4 ? 'high' : 'auto'}
+                decoding={index < 4 ? 'sync' : 'async'}
+                fetchpriority={index === 0 ? 'high' : undefined}
               />
             </div>
             <footer class='text-secondary-600 flex flex-wrap justify-between text-center text-sm font-black wrap-anywhere'>
               <span class='inline-flex items-center gap-1'>
-                <PersonIcon
-                  size={24}
-                  title='Created by'
-                  aria-labelledby='created-by'
-                />
+                <PersonIcon size={24} title='Created by' aria-hidden='true' />
                 <span class='wrap-anywhere'>
                   {meme.data.author.toLowerCase() === 'duckycoding'
                     ? 'DuckyCoding (me)'
@@ -170,13 +160,11 @@ const memesJsonLd = {
               <span class='inline-flex items-center gap-1'>
                 <CalendarIcon
                   size={24}
-                  aria-labelledby='creation-date'
                   title='Creation date'
+                  aria-hidden='true'
                 />
-                <time
-                  datetime={`${new Date(meme.data.createdAt).getFullYear()}-${new Date(meme.data.createdAt).getMonth() + 1}-${new Date(meme.data.createdAt).getDate()}`}
-                >
-                  {new Date(meme.data.createdAt).toLocaleDateString()}
+                <time datetime={formatIsoDate(meme.data.createdAt)}>
+                  {formatDisplayDate(meme.data.createdAt)}
                 </time>
               </span>
             </footer>

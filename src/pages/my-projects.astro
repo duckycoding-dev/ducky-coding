@@ -10,7 +10,6 @@ import Link from '@components/link/Link.astro';
 import { ALL_PROJECTS, MAIN_PROJECTS, PAST_PROJECTS } from '@data/projects';
 import { TECHNOLOGIES } from '@data/technologies';
 import HolyGrailLayout from '@layouts/holy-grail-layout/HolyGrailLayout.astro';
-import { WEBSITE_FIRST_PUBLISHING_DATE } from '@utils/globals';
 import { buildBreadcrumb } from '@utils/json-ld/breadcrumb';
 import { buildGraph } from '@utils/json-ld/graph';
 import { DuckyCodingPerson } from '@utils/json-ld/person';
@@ -63,21 +62,6 @@ const projectsPageJsonLd = {
     pageUrl,
     keywords:
       'DuckyCoding, Davide Milan, projects, portfolio, frontend, React, TypeScript, Astro, PVVerdict, GitHub',
-    article: {
-      publishedTime: WEBSITE_FIRST_PUBLISHING_DATE,
-      modifiedTime: WEBSITE_FIRST_PUBLISHING_DATE,
-      section: 'Web Development',
-      authors: ['DuckyCoding', 'Davide'],
-      tags: [
-        'DuckyCoding',
-        'Davide',
-        'projects',
-        'portfolio',
-        'web development',
-        'applications',
-        'GitHub',
-      ],
-    },
   })}
   jsonLd={projectsPageJsonLd}
 >

@@ -161,7 +161,10 @@ export default defineConfig({
       },
     },
     mdx(),
-    sitemap(),
+    sitemap({
+      filter: (page) =>
+        !page.endsWith('/search/') && !page.endsWith('/search'),
+    }),
     // Every icon on the site comes from @iconify-json/mdi or @iconify-json/ph.
     // `iconDir` is deliberately not set: it previously pointed at
     // src/assets/icons, which does not exist. Set it only when local SVGs are
