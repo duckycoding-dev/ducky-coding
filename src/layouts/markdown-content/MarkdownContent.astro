@@ -22,6 +22,6 @@ const { Content } = await render(entry);
 // if this is not working for some reasons, check mdx v4 changelogs
 ---
 
-<article class={cn('markdown-content', className)} {...props}>
+<article class={cn('markdown-content min-w-0', className)} {...props}>
   <Content components={MarkdownComponents} />
 </article>

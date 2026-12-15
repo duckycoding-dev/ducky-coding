@@ -102,7 +102,7 @@ const { theme = 'default', seoProps, jsonLd, ...props }: Props = Astro.props;
 
   @media (max-width: 1300px) {
     body {
-      grid-template-columns: 0 1fr 0;
+      grid-template-columns: 0 minmax(0, 1fr) 0;
       column-gap: 0;
     }
 

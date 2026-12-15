@@ -103,12 +103,17 @@
   font-size: 1em;
 }
 
+.markdown-content :not(pre) > code {
+  overflow-wrap: anywhere;
+}
+
 .markdown-content pre {
   background-color: var(--color-secondary);
   color: var(--color-primary-100);
   padding: 1rem;
   border: 2px solid var(--color-accent2);
   margin: 1rem 0;
+  max-width: 100%;
   overflow-x: auto;
   box-shadow: var(--shadow-comic-lg);
   font-size: 0.9rem;
