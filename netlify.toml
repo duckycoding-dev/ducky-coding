@@ -2,11 +2,6 @@
   command = "npm run astro:build"
   publish = "dist"
 
-# Prevent PR deploy previews from running migrations or syncing content against
-# the production Turso database when preview env vars inherit production ones.
-[context.deploy-preview.environment]
-  DB_SYNC = "skip"
-
 # Baseline security headers applied across all routes.
 # Note: Netlify already sets Strict-Transport-Security on custom HTTPS domains.
 [[headers]]

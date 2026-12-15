@@ -142,7 +142,7 @@ export default defineConfig(
             //    See tsconfig.json "paths" for the source.
             //    Relative imports sort after aliases alphabetically (@ < .).
             [
-              '^@(components|layouts|content|data|utils|styles|assets|services|typings|db)/',
+              '^@(components|layouts|content|data|utils|styles|assets|services|typings)/',
               '^\\.',
             ],
           ],
@@ -165,46 +165,6 @@ export default defineConfig(
           argsIgnorePattern: '^_',
           varsIgnorePattern: '^_',
           caughtErrorsIgnorePattern: '^_',
-        },
-      ],
-    },
-  },
-
-  // --- Server-only imports: block in .astro client-side <script> tags ---
-  // placing this as a placeholder if we will have need for this in the future (e.g. if we add server-only packages like pino or Redis that should not be imported in client-side code). Note that this does NOT block imports in .ts files, so server-only packages can still be used in .ts files that are imported by .astro frontmatter.
-  {
-    files: ['**/*.astro/*.ts', '**/*.astro/*.js'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            {
-              group: ['@db/**/*', '**/db/**/*'],
-              message:
-                'You are trying to import a server-only file. Do not import it in client-side <script> tags. Use it in .astro frontmatter or .ts server files only.',
-            },
-          ],
-        },
-      ],
-    },
-  },
-
-  // --- Imports that should not be directly used in astro files at all ---
-  {
-    files: ['**/*.astro'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            {
-              regex:
-                '^(?:@db|(?:\\.{1,2}/)+.*?/db)(?!.*\\.(?:service|model|types)(?:\\.[cm]?ts)?$)',
-              message:
-                'You are trying to import a db file. Only *.service.ts and *.model.ts files from the db module can be imported in .astro files.',
-            },
-          ],
         },
       ],
     },
