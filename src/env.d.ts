@@ -1,14 +1,7 @@
-/*
-/// <reference types="astro/client" />
-*/
+interface ImportMetaEnv {
+  readonly PUBLIC_CF_WEB_ANALYTICS_TOKEN?: string;
+}
 
-import type { Envs } from '@utils/env';
-
-declare global {
-  // namespace NodeJS {
-  //   interface ProcessEnv extends Envs;
-  // }
-  interface ImportMeta {
-    readonly env: Envs;
-  }
+interface ImportMeta {
+  readonly env: ImportMetaEnv;
 }

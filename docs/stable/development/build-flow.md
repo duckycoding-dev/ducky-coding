@@ -51,4 +51,8 @@ The site is a **100% static Astro 7** application deployed on Netlify (`publish 
 
 ## Environment Variables
 
-No runtime or build-time environment variables or external database credentials are required. Site origin is configured once via `site` in `astro.config.mjs`.
+No environment variables or external database credentials are required to build or deploy the site. Site origin is configured once via `site` in `astro.config.mjs`.
+
+Optional build-time variable:
+
+- `PUBLIC_CF_WEB_ANALYTICS_TOKEN` — when set in Netlify's **Production** scope, injects the cookie-free Cloudflare Web Analytics beacon into `<head>` (automatically omitted on local dev and Deploy Previews).
