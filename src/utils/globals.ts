@@ -13,7 +13,9 @@ export const WEBSITE_FIRST_PUBLISHING_DATE = new Date(
   18,
 ).toISOString();
 
-export const WEBSITE_ROOT = 'https://duckycoding.dev';
+export const WEBSITE_ROOT = (
+  import.meta.env?.SITE ?? 'https://duckycoding.dev'
+).replace(/\/$/, '');
 
 export const MY_SOCIALS_LINKS = {
   github: 'https://github.com/duckycoding-dev',
