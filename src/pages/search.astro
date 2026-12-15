@@ -1,7 +1,6 @@
 ---
-import type { ImageMetadata } from 'astro';
 import { Image } from 'astro:assets';
-import type { SearchResultsPage, WebPage } from 'schema-dts';
+import type { WebPage } from 'schema-dts';
 
 import Card from '@components/card/Card.astro';
 import PostCard from '@components/card/PostCard.astro';
@@ -10,279 +9,87 @@ import Pagination from '@components/pagination/Pagination.astro';
 import SearchInput from '@components/search/SearchInput.astro';
 import TagFilter from '@components/search/TagFilter.astro';
 import TopicFilter from '@components/search/TopicFilter.astro';
-import type { SearchType } from '@components/search/TypeTabs.astro';
 import TypeTabs from '@components/search/TypeTabs.astro';
-import type { ContentStatus } from '@db/features/posts/posts.model';
-import { SearchService } from '@db/features/search/search.service';
-import type { PostSearchResult } from '@db/features/search/search.types';
-import { TagsService } from '@db/features/tags/tags.service';
-import { TopicsService } from '@db/features/topics/topics.service';
 import HolyGrailLayout from '@layouts/holy-grail-layout/HolyGrailLayout.astro';
+import {
+  getAllMemes,
+  getAllSearchTags,
+  getAllTopics,
+  getPublishedPosts,
+  sortTagsCaseInsensitive,
+} from '@utils/content/content';
 import { WEBSITE_ROOT } from '@utils/globals';
-import { getImageWidths, matchImageFromGlobImport } from '@utils/images/images';
+import { getImageWidths } from '@utils/images/images';
 import { buildBreadcrumb } from '@utils/json-ld/breadcrumb';
 import { buildGraph } from '@utils/json-ld/graph';
 import { DuckyCodingPerson } from '@utils/json-ld/person';
 import { DuckyCodingPublisher } from '@utils/json-ld/publisher';
 import { DuckyCodingWebsite } from '@utils/json-ld/website';
-import { serverLogger } from '@utils/logs/logger';
 import { buildPageSeo } from '@utils/seo/page-seo';
 import { memeImageTransitionName } from '@utils/view-transitions/view-transition-name';
 
-export const prerender = false;
-
-// ---------------------------------------------------------------------------
-// CDN cache headers
-//
-// The year-long s-maxage below reads alarming but is correct, because the data
-// behind this route only changes at deploy time (the db-sync integration runs
-// at astro:build:start). Netlify invalidates the durable cache on every
-// deploy, so the effective lifetime is exactly "until the next deploy":
-//
-//   "To support atomic deploys, all new deploys invalidate the cache for the
-//    given deploy context by default. [...] This override guarantees that we
-//    never accidentally serve stale content."
-//   https://docs.netlify.com/build/caching/caching-overview/
-//
-// Two things this depends on — check them before changing anything here:
-//   1. `durable` only applies to Netlify Function responses, not Edge
-//      Functions. This route is a Function (no edgeMiddleware configured).
-//   2. Netlify-Vary keys the cache per query-string combination, so distinct
-//      searches never share an entry.
-//
-// If the DB ever gains a runtime writer, this is wrong and the lifetime must
-// drop to something bounded (or move to Netlify-Cache-Tag plus a purge call).
-// ---------------------------------------------------------------------------
-
-Astro.response.headers.set(
-  'Cache-Control',
-  'public, max-age=300, must-revalidate',
-);
-Astro.response.headers.set(
-  'Netlify-CDN-Cache-Control',
-  'public, durable, s-maxage=31536000, stale-while-revalidate=31536000',
-);
-Astro.response.headers.set(
-  'Netlify-Vary',
-  'query=q|tags|topics|type|page|pageSize',
-);
-
-// ---------------------------------------------------------------------------
-// Read URL params
-// ---------------------------------------------------------------------------
-
-const rawParams: Record<string, string> = {};
-for (const [key, value] of Astro.url.searchParams.entries()) {
-  if (key === 'tags' || key === 'topics') continue;
-  if (key === 'q' && value.trim() === '') continue;
-  rawParams[key] = value;
-}
-
-const activeTags = [
-  ...new Set(
-    Astro.url.searchParams
-      .getAll('tags')
-      .flatMap((v) => v.split(','))
-      .map((v) => v.trim())
-      .filter(Boolean),
-  ),
-];
-if (activeTags.length > 0) {
-  rawParams['tags'] = activeTags.join(',');
-}
-
-const activeTopics = [
-  ...new Set(
-    Astro.url.searchParams
-      .getAll('topics')
-      .flatMap((v) => v.split(','))
-      .map((v) => v.trim())
-      .filter(Boolean),
-  ),
-];
-if (activeTopics.length > 0) {
-  rawParams['topics'] = activeTopics.join(',');
-}
-
-const q = rawParams['q'] ?? '';
-const activeType = (rawParams['type'] ?? 'all') as SearchType;
 const SEARCH_FORM_ID = 'search-form';
+const DEFAULT_PAGE_SIZE = 20;
+const PAGE_SIZES = [10, 20, 50, 100] as const;
 
-// ---------------------------------------------------------------------------
-// Fetch data
-// ---------------------------------------------------------------------------
-
-const [searchResult, allTags, allTopics] = await Promise.all([
-  SearchService.search(rawParams),
-  TagsService.getAllTags(),
-  TopicsService.getAllTopics(),
+const [allPosts, allMemes, tagNames, allTopics] = await Promise.all([
+  getPublishedPosts(),
+  getAllMemes(),
+  getAllSearchTags(),
+  getAllTopics(),
 ]);
 
-const searchData = searchResult.success ? searchResult.data : undefined;
-const posts = searchData?.posts ?? [];
-const memes = searchData?.memes ?? [];
-const totalPosts = searchData?.totalPosts ?? 0;
-const totalMemes = searchData?.totalMemes ?? 0;
-const page = searchData?.page ?? 1;
-const pageSize = searchData?.pageSize ?? 20;
+const topicTitles = allTopics.map((topic) => topic.data.title);
+const initialPosts = allPosts.slice(0, DEFAULT_PAGE_SIZE);
+const initialMemes = allMemes.slice(0, DEFAULT_PAGE_SIZE);
+const totalPosts = allPosts.length;
+const totalMemes = allMemes.length;
 const totalResults = totalPosts + totalMemes;
 const totalPages = Math.max(
-  Math.ceil(totalPosts / pageSize),
-  Math.ceil(totalMemes / pageSize),
+  Math.ceil(totalPosts / DEFAULT_PAGE_SIZE),
+  Math.ceil(totalMemes / DEFAULT_PAGE_SIZE),
   1,
 );
-const isOutOfBounds = page > totalPages;
-
-// Allowed page sizes for the selector
-const PAGE_SIZES = [10, 20, 50, 100] as const;
-const pageSizeInList = PAGE_SIZES.includes(
-  pageSize as (typeof PAGE_SIZES)[number],
-);
-
-const tagNames = allTags.map((t) => t.name);
-const topicTitles = allTopics.map((t) => t.title);
-
-// ---------------------------------------------------------------------------
-// Process images
-// ---------------------------------------------------------------------------
-
-const allImages = import.meta.glob<{ default: ImageMetadata }>(
-  `/src/assets/images/**/*.{jpeg,jpg,png,gif,webp,svg}`,
-);
-
-type PostForCard = PostSearchResult & {
-  processedImage: ImageMetadata | undefined;
-};
-
-const postsWithImages: PostForCard[] = await Promise.all(
-  posts.map(async (post) => {
-    const processedImage = post.bannerImagePath
-      ? await matchImageFromGlobImport(
-          allImages,
-          post.bannerImagePath,
-          serverLogger,
-        )
-      : undefined;
-    return { ...post, processedImage };
-  }),
-);
-
-type MemeForDisplay = (typeof memes)[number] & {
-  processedImage: ImageMetadata | undefined;
-};
-
-const memesWithImages: MemeForDisplay[] = await Promise.all(
-  memes.map(async (meme) => {
-    const processedImage = await matchImageFromGlobImport(
-      allImages,
-      meme.imagePath,
-      serverLogger,
-    );
-    return { ...meme, processedImage };
-  }),
-);
-
-// ---------------------------------------------------------------------------
-// Pagination URL builder
-// ---------------------------------------------------------------------------
 
 function buildPageUrl(targetPage: number): string {
-  const params = new URLSearchParams(Astro.url.searchParams);
-  params.set('page', String(targetPage));
-  return `/search?${params.toString()}`;
+  return targetPage <= 1 ? '/search' : `/search?page=${targetPage}`;
 }
 
-const pageUrl = Astro.url.href;
-
-// ---------------------------------------------------------------------------
-// SEO: meta, noindex, canonical, pagination links
-// ---------------------------------------------------------------------------
-
-const hasSearchParams = Astro.url.searchParams.toString().length > 0;
-const canonicalUrl = hasSearchParams ? `${WEBSITE_ROOT}/search` : pageUrl;
-
-const description = q
-  ? `Search results for "${q}" — ${totalResults} result${totalResults !== 1 ? 's' : ''} on DuckyCoding.`
-  : 'Search posts and memes on DuckyCoding.';
+const pageUrl = `${WEBSITE_ROOT}/search`;
+const description = 'Search posts and memes on DuckyCoding.';
 
 const seoProps = buildPageSeo({
-  title: q ? `Search: ${q}` : 'Search',
+  title: 'Search',
   description,
   pageUrl,
   keywords: 'DuckyCoding, search, posts, memes',
 });
 
-// noindex pages with search params (thin content), while allowing crawlers to follow links
-if (hasSearchParams) {
-  seoProps.noindex = true;
-}
-
-// Override canonical
-seoProps.canonical = canonicalUrl;
-
-// Pagination rel prev/next
-const prevUrl =
-  page > 1 ? `${WEBSITE_ROOT}${buildPageUrl(page - 1)}` : undefined;
-const nextUrl =
-  page < totalPages ? `${WEBSITE_ROOT}${buildPageUrl(page + 1)}` : undefined;
-
 seoProps.extend = {
   ...seoProps.extend,
   link: [
-    ...(prevUrl ? [{ rel: 'prev', href: prevUrl }] : []),
-    ...(nextUrl ? [{ rel: 'next', href: nextUrl }] : []),
+    ...(seoProps.extend?.link ?? []),
+    {
+      rel: 'preload',
+      href: '/search-index.json',
+      as: 'fetch',
+      crossorigin: 'anonymous',
+    },
   ],
 };
 
-// ---------------------------------------------------------------------------
-// JSON-LD structured data
-// ---------------------------------------------------------------------------
+const breadcrumb = buildBreadcrumb([{ name: 'Search', url: pageUrl }], pageUrl);
 
-const breadcrumb = buildBreadcrumb(
-  [{ name: 'Search', url: `${WEBSITE_ROOT}/search` }],
-  pageUrl,
-);
-
-const searchPageNode: SearchResultsPage | WebPage = q
-  ? {
-      '@type': 'SearchResultsPage',
-      '@id': pageUrl,
-      name: `Search: ${q}`,
-      url: pageUrl,
-      description,
-      inLanguage: 'en',
-      isPartOf: { '@id': `${WEBSITE_ROOT}/#website` },
-      breadcrumb: { '@id': `${pageUrl}#breadcrumb` },
-      mainEntity: {
-        '@type': 'ItemList',
-        '@id': `${pageUrl}#results`,
-        numberOfItems: totalResults,
-        itemListElement: [
-          ...posts.map((post, i) => ({
-            '@type': 'ListItem' as const,
-            position: i + 1,
-            url: `${WEBSITE_ROOT}/posts/${post.slug}`,
-            name: post.title,
-          })),
-          ...memes.map((meme, i) => ({
-            '@type': 'ListItem' as const,
-            position: posts.length + i + 1,
-            url: `${WEBSITE_ROOT}/memes/${meme.slug}/`,
-            name: meme.title,
-          })),
-        ],
-      },
-    }
-  : {
-      '@type': 'WebPage',
-      '@id': `${WEBSITE_ROOT}/search`,
-      name: 'Search',
-      url: `${WEBSITE_ROOT}/search`,
-      description: 'Search posts and memes on DuckyCoding.',
-      inLanguage: 'en',
-      isPartOf: { '@id': `${WEBSITE_ROOT}/#website` },
-      breadcrumb: { '@id': `${pageUrl}#breadcrumb` },
-    };
+const searchPageNode: WebPage = {
+  '@type': 'WebPage',
+  '@id': pageUrl,
+  name: 'Search',
+  url: pageUrl,
+  description,
+  inLanguage: 'en',
+  isPartOf: { '@id': `${WEBSITE_ROOT}/#website` },
+  breadcrumb: { '@id': `${pageUrl}#breadcrumb` },
+};
 
 const searchJsonLd = {
   item: buildGraph([
@@ -296,6 +103,11 @@ const searchJsonLd = {
 ---
 
 <HolyGrailLayout seoProps={seoProps} jsonLd={searchJsonLd}>
+  <script is:inline>
+    if (window.location.search.length > 1) {
+      document.documentElement.dataset.searchHydrating = 'true';
+    }
+  </script>
   <h1
     class='decoration-accent mb-2 text-center text-4xl font-extrabold underline underline-offset-4'
   >
@@ -323,45 +135,35 @@ const searchJsonLd = {
   <div class='search-grid'>
     {/* Main content area */}
     <div class='[grid-area:main]'>
-      <SearchInput initialQuery={q} formId={SEARCH_FORM_ID} class='mb-4' />
+      <SearchInput initialQuery='' formId={SEARCH_FORM_ID} class='mb-4' />
 
-      <TypeTabs activeType={activeType} formId={SEARCH_FORM_ID} class='mb-3' />
+      <TypeTabs activeType='all' formId={SEARCH_FORM_ID} class='mb-3' />
 
       {/* Active tag pills (removable) */}
-      <div id='active-tags-container' class='mb-3 flex flex-wrap gap-2'>
-        {
-          activeTags.map((tag) => (
-            <button
-              type='button'
-              data-remove-tag={tag}
-              class='border-comic border-secondary bg-accent2 text-secondary hover:bg-accent2-700 shrink-0 cursor-pointer rounded-3xl px-3 py-1 text-sm font-bold transition-colors'
-            >
-              {tag} ✕
-            </button>
-          ))
-        }
-      </div>
+      <div id='active-tags-container' class='mb-3 flex flex-wrap gap-2'></div>
 
       {/* Mobile: tag + topic dialog triggers */}
       <div class='mb-4 flex flex-col gap-2 md:hidden'>
-        <TagFilter variant='trigger' activeTags={activeTags} />
+        <TagFilter variant='trigger' activeTags={[]} />
         <TopicFilter
           variant='dialog'
           topics={topicTitles}
-          activeTopics={activeTopics}
+          activeTopics={[]}
           formId={SEARCH_FORM_ID}
         />
       </div>
 
       {/* Results summary + page size */}
       <div class='mb-4 flex flex-wrap items-center justify-between gap-2'>
-        <p class='text-secondary text-sm opacity-60'>
+        <p
+          id='search-results-summary'
+          aria-live='polite'
+          class='text-secondary text-sm opacity-60'
+        >
           {
             totalResults > 0
               ? `Found ${totalResults} result${totalResults !== 1 ? 's' : ''} (${totalPosts} post${totalPosts !== 1 ? 's' : ''}, ${totalMemes} meme${totalMemes !== 1 ? 's' : ''})`
-              : searchResult.success
-                ? 'No results found. Try adjusting your search or filters.'
-                : `Search error: ${searchResult.error}`
+              : 'No results found. Try adjusting your search or filters.'
           }
         </p>
         <label
@@ -375,15 +177,8 @@ const searchJsonLd = {
             class='border-comic border-secondary bg-primary rounded-lg px-2 py-1 text-sm opacity-100'
           >
             {
-              !pageSizeInList && (
-                <option value={pageSize} selected>
-                  {pageSize}
-                </option>
-              )
-            }
-            {
               PAGE_SIZES.map((size) => (
-                <option value={size} selected={size === pageSize}>
+                <option value={size} selected={size === DEFAULT_PAGE_SIZE}>
                   {size}
                 </option>
               ))
@@ -392,73 +187,69 @@ const searchJsonLd = {
         </label>
       </div>
 
-      {/* Posts section */}
       {
-        postsWithImages.length > 0 && (
-          <section class='mb-8'>
-            <h2 class='text-secondary mb-4 text-2xl font-extrabold'>Posts</h2>
-            <ul class='grid gap-6'>
-              {postsWithImages.map((post, i) => (
-                <li>
-                  <PostCard
-                    class='block'
-                    widths={[300, 600, 900, 1200]}
-                    sizes='(max-width: 511px) calc(100vw - 2rem), (max-width: 1300px) 32vw, 360px'
-                    post={{
-                      id: post.id,
-                      slug: post.slug,
-                      title: post.title,
-                      summary: post.summary,
-                      author: post.author,
-                      topicTitle: post.topicTitle,
-                      bannerImagePath: post.bannerImagePath,
-                      timeToRead: post.timeToRead,
-                      createdAt: post.publishedAt ?? 0,
-                      updatedAt: post.publishedAt ?? 0,
-                      publishedAt: post.publishedAt,
-                      deletedAt: null,
-                      isFeatured: false,
-                      status: 'published' as ContentStatus,
-                      content: '',
-                      language: 'en',
-                    }}
-                    tags={post.tags}
-                    bannerImage={post.processedImage ?? null}
-                    imageAlt={`Banner for ${post.title}`}
-                    loading={i < 4 ? 'eager' : 'lazy'}
-                    fetchPriority={i === 0 ? 'high' : undefined}
-                  />
-                </li>
-              ))}
-            </ul>
-          </section>
-        )
+        /* Results container (prerendered initial page 1; updated client-side on filter/query) */
       }
+      <div id='search-results-container'>
+        {
+          initialPosts.length > 0 && (
+            <section class='mb-8'>
+              <h2 class='text-secondary mb-4 text-2xl font-extrabold'>Posts</h2>
+              <ul class='grid gap-6'>
+                {initialPosts.map(({ entry, slug }, i) => (
+                  <li>
+                    <PostCard
+                      class='block'
+                      widths={[300, 600, 900, 1200]}
+                      sizes='(max-width: 511px) calc(100vw - 2rem), (max-width: 1300px) 32vw, 360px'
+                      post={{
+                        slug,
+                        title: entry.data.title,
+                        summary: entry.data.summary,
+                        author: entry.data.author,
+                        createdAt: entry.data.createdAt,
+                        publishedAt: entry.data.publishedAt,
+                        timeToRead: entry.data.timeToRead,
+                      }}
+                      tags={sortTagsCaseInsensitive(entry.data.tags)}
+                      bannerImage={entry.data.bannerImage ?? null}
+                      imageAlt={
+                        entry.data.bannerImageAlt ??
+                        `Banner for ${entry.data.title}`
+                      }
+                      loading={i < 4 ? 'eager' : 'lazy'}
+                      fetchPriority={i === 0 ? 'high' : undefined}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )
+        }
 
-      {/* Memes section */}
-      {
-        memesWithImages.length > 0 && (
-          <section class='mb-8'>
-            <h2 class='text-secondary mb-4 text-2xl font-extrabold'>Memes</h2>
-            <div class='grid grid-cols-2 gap-4 md:grid-cols-3'>
-              {memesWithImages.map((meme, i) =>
-                meme.processedImage ? (
+        {
+          initialMemes.length > 0 && (
+            <section class='mb-8'>
+              <h2 class='text-secondary mb-4 text-2xl font-extrabold'>Memes</h2>
+              <div class='grid grid-cols-2 gap-4 md:grid-cols-3'>
+                {initialMemes.map((meme, i) => (
                   <Link
                     variant='unstyled'
-                    href={`/memes/${meme.slug}/`}
+                    href={`/memes/${meme.id}/`}
                     class='group border-comic border-secondary bg-primary-100 shadow-comic-lg hover:shadow-comic-xl active:shadow-comic flex flex-col gap-2 overflow-hidden p-2 transition-all duration-300 hover:-translate-y-1 active:translate-y-0.5'
                   >
                     <div class='border-secondary aspect-square w-full overflow-hidden border-2'>
                       <Image
-                        style={`view-transition-name: ${memeImageTransitionName(meme.slug)}`}
+                        style={`view-transition-name: ${memeImageTransitionName(meme.id)}`}
                         format='avif'
-                        src={meme.processedImage}
-                        width={meme.processedImage.width}
-                        height={meme.processedImage.height}
-                        alt={meme.imageAlt || meme.title}
+                        src={meme.data.image}
+                        width={meme.data.image.width}
+                        height={meme.data.image.height}
+                        alt={meme.data.imageAlt || meme.data.title}
                         class='h-full w-full object-cover transition-transform duration-200 group-hover:scale-105'
                         loading={i < 4 ? 'eager' : 'lazy'}
-                        widths={getImageWidths(meme.processedImage.width)}
+                        decoding={i < 4 ? 'sync' : 'async'}
+                        widths={getImageWidths(meme.data.image.width)}
                         sizes={`
                           (max-width: 767px) calc(50vw - 2.5rem),
                           (max-width: 1343px) calc(33vw - 2.5rem),
@@ -466,42 +257,18 @@ const searchJsonLd = {
                         `}
                       />
                     </div>
-                    <p class='text-secondary text-sm font-bold'>{meme.title}</p>
+                    <p class='text-secondary text-sm font-bold'>
+                      {meme.data.title}
+                    </p>
                   </Link>
-                ) : null,
-              )}
-            </div>
-          </section>
-        )
-      }
+                ))}
+              </div>
+            </section>
+          )
+        }
 
-      {/* Out-of-bounds page */}
-      {
-        isOutOfBounds && searchResult.success && totalResults > 0 && (
-          <div class='py-12 text-center'>
-            <p class='text-secondary text-xl font-bold'>
-              Page {page} doesn't exist
-            </p>
-            <p class='text-secondary mt-2 opacity-60'>
-              There {totalPages === 1 ? 'is' : 'are'} only {totalPages} page
-              {totalPages !== 1 ? 's' : ''} of results.
-            </p>
-            <a
-              href={buildPageUrl(1)}
-              class='text-accent-700 mt-4 inline-block font-semibold underline'
-            >
-              Go to page 1
-            </a>
-          </div>
-        )
-      }
-
-      {/* Empty state (no results at all) */}
-      {
-        !isOutOfBounds &&
-          postsWithImages.length === 0 &&
-          memesWithImages.length === 0 &&
-          searchResult.success && (
+        {
+          initialPosts.length === 0 && initialMemes.length === 0 && (
             <div class='py-12 text-center'>
               <p class='text-secondary text-xl font-bold'>No results found</p>
               <p class='text-secondary mt-2 opacity-60'>
@@ -509,14 +276,15 @@ const searchJsonLd = {
               </p>
             </div>
           )
-      }
+        }
+      </div>
     </div>
 
     {/* Sidebar: tag selector + topic filter (desktop only) */}
     <aside class='sticky top-20 hidden self-start [grid-area:sidebar] md:block'>
       <Card hover='none' class='w-60 p-4'>
         {/* Tag selector dialog trigger */}
-        <TagFilter variant='trigger' activeTags={activeTags} class='mb-4' />
+        <TagFilter variant='trigger' activeTags={[]} class='mb-4' />
 
         {/* Divider */}
         <hr class='border-secondary mb-4 border-t' />
@@ -525,24 +293,20 @@ const searchJsonLd = {
         <TopicFilter
           variant='sidebar'
           topics={topicTitles}
-          activeTopics={activeTopics}
+          activeTopics={[]}
           formId={SEARCH_FORM_ID}
         />
       </Card>
     </aside>
 
-    {/* Pagination (hidden when out of bounds) */}
-    {
-      !isOutOfBounds && (
-        <div class='mt-4 [grid-area:pagination]'>
-          <Pagination
-            currentPage={page}
-            totalPages={totalPages}
-            buildPageUrl={buildPageUrl}
-          />
-        </div>
-      )
-    }
+    {/* Pagination */}
+    <div id='search-pagination-container' class='mt-4 [grid-area:pagination]'>
+      <Pagination
+        currentPage={1}
+        totalPages={totalPages}
+        buildPageUrl={buildPageUrl}
+      />
+    </div>
   </div>
 
   {
@@ -551,178 +315,23 @@ const searchJsonLd = {
   <TagFilter
     variant='dialog'
     tags={tagNames}
-    activeTags={activeTags}
+    activeTags={[]}
     formId={SEARCH_FORM_ID}
   />
 
   <script>
-    import { initModernDialogs } from '@utils/scripts/modernDialogs';
+    import { initStaticSearch } from '@utils/scripts/staticSearch';
 
-    initModernDialogs();
-
-    // ---------------------------------------------------------------------------
-    // Progressive enhancement: compact GET params on native form submit
-    // (handles Enter natively with built-in browser IME safety; works no-JS too)
-    // ---------------------------------------------------------------------------
-
-    const searchForm = document.getElementById(
-      'search-form',
-    ) as HTMLFormElement | null;
-
-    searchForm?.addEventListener('submit', (event) => {
-      event.preventDefault();
-
-      const params = new URLSearchParams();
-
-      const searchInput = document.getElementById(
-        'search-input',
-      ) as HTMLInputElement | null;
-      const q = searchInput?.value.trim() ?? '';
-      if (q) params.set('q', q);
-
-      const checkedType = document.querySelector<HTMLInputElement>(
-        'input[name="type"]:checked',
-      );
-      const type = checkedType?.value ?? 'all';
-      if (type !== 'all') params.set('type', type);
-
-      const checkedTags = new Set<string>();
-      document
-        .querySelectorAll<HTMLInputElement>('[data-tag-value]:checked')
-        .forEach((el) => {
-          const val = el.getAttribute('data-tag-value');
-          if (val) checkedTags.add(val);
-        });
-      if (checkedTags.size > 0) params.set('tags', [...checkedTags].join(','));
-
-      const checkedTopics = new Set<string>();
-      document
-        .querySelectorAll<HTMLInputElement>('[data-topic-value]:checked')
-        .forEach((el) => {
-          const val = el.getAttribute('data-topic-value');
-          if (val) checkedTopics.add(val);
-        });
-      if (checkedTopics.size > 0)
-        params.set('topics', [...checkedTopics].join(','));
-
-      const pageSizeSelect = document.getElementById(
-        'page-size-select',
-      ) as HTMLSelectElement | null;
-      const selectedPageSize = pageSizeSelect?.value ?? '20';
-      if (selectedPageSize !== '20') params.set('pageSize', selectedPageSize);
-
-      const paramStr = params.toString();
-      window.location.assign(paramStr ? `/search?${paramStr}` : '/search');
-    });
-
-    // ---------------------------------------------------------------------------
-    // Sync active tag pills and trigger button labels with checkbox state
-    // ---------------------------------------------------------------------------
-
-    function syncTagPills(): void {
-      const container = document.getElementById('active-tags-container');
-      if (!container) return;
-
-      const checkedTags = new Set<string>();
-      document
-        .querySelectorAll<HTMLInputElement>('[data-tag-value]:checked')
-        .forEach((el) => {
-          const val = el.getAttribute('data-tag-value');
-          if (val) checkedTags.add(val);
-        });
-
-      container.querySelectorAll('[data-remove-tag]').forEach((pill) => {
-        const tag = pill.getAttribute('data-remove-tag');
-        if (tag && !checkedTags.has(tag)) pill.remove();
-      });
-
-      const existingPills = new Set(
-        Array.from(container.querySelectorAll('[data-remove-tag]')).map((p) =>
-          p.getAttribute('data-remove-tag'),
-        ),
-      );
-      checkedTags.forEach((tag) => {
-        if (!existingPills.has(tag)) {
-          const pill = document.createElement('button');
-          pill.type = 'button';
-          pill.setAttribute('data-remove-tag', tag);
-          pill.className =
-            'border-comic border-secondary bg-accent2 text-secondary hover:bg-accent2-700 shrink-0 cursor-pointer rounded-3xl px-3 py-1 text-sm font-bold transition-colors';
-          pill.textContent = `${tag} ✕`;
-          pill.addEventListener('click', () => removePill(tag));
-          container.appendChild(pill);
-        }
-      });
-
-      document.querySelectorAll('[data-tag-trigger-label]').forEach((el) => {
-        el.textContent =
-          checkedTags.size > 0
-            ? `Tags (${checkedTags.size} selected)`
-            : 'Select tags...';
-      });
-    }
-
-    function syncTopicTriggerLabel(): void {
-      const checkedTopics = new Set<string>();
-      document
-        .querySelectorAll<HTMLInputElement>('[data-topic-value]:checked')
-        .forEach((el) => {
-          const val = el.getAttribute('data-topic-value');
-          if (val) checkedTopics.add(val);
-        });
-
-      document.querySelectorAll('[data-topic-trigger-label]').forEach((el) => {
-        el.textContent =
-          checkedTopics.size > 0
-            ? `Topics (${checkedTopics.size} selected)`
-            : 'Filter by topic...';
-      });
-    }
-
-    function removePill(tag: string): void {
-      document
-        .querySelectorAll<HTMLInputElement>(
-          `[data-tag-value="${CSS.escape(tag)}"]`,
-        )
-        .forEach((cb) => {
-          cb.checked = false;
-        });
-      syncTagPills();
-    }
-
-    document
-      .querySelectorAll<HTMLInputElement>('[data-tag-value]')
-      .forEach((checkbox) => {
-        checkbox.addEventListener('change', syncTagPills);
-      });
-
-    document.querySelectorAll('[data-remove-tag]').forEach((pill) => {
-      pill.addEventListener('click', () => {
-        const tag = pill.getAttribute('data-remove-tag');
-        if (tag) removePill(tag);
-      });
-    });
-
-    // Keep mobile dialog and desktop sidebar topic checkboxes in sync
-    document
-      .querySelectorAll<HTMLInputElement>('[data-topic-value]')
-      .forEach((checkbox) => {
-        checkbox.addEventListener('change', () => {
-          const topic = checkbox.getAttribute('data-topic-value');
-          if (!topic) return;
-          document
-            .querySelectorAll<HTMLInputElement>(
-              `[data-topic-value="${CSS.escape(topic)}"]`,
-            )
-            .forEach((cb) => {
-              cb.checked = checkbox.checked;
-            });
-          syncTopicTriggerLabel();
-        });
-      });
+    initStaticSearch();
   </script>
 
   <style is:global>
+    html[data-search-hydrating='true'] #search-results-container,
+    html[data-search-hydrating='true'] #search-pagination-container,
+    html[data-search-hydrating='true'] #search-results-summary {
+      visibility: hidden;
+    }
+
     dialog:modal {
       overscroll-behavior: contain;
     }

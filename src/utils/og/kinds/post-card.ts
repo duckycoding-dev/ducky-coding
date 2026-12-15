@@ -1,4 +1,4 @@
-import { getCollection } from 'astro:content';
+import { getCollection, getEntry } from 'astro:content';
 
 import { formatReadTime } from '../../read-time/read-time.ts';
 import { renderCardShell, TITLE_BOX } from '../card-shell.ts';
@@ -9,17 +9,11 @@ export { pickChips };
 
 /**
  * Published posts only.
- *
- * Filters after the call rather than using `getCollection`'s filter argument,
- * matching how every other page in the repo does it — see `src/pages/blog.astro`
- * and `src/pages/topics/[topic]/index.astro`.
  */
 async function publishedPosts(): Promise<
   Awaited<ReturnType<typeof getCollection<'posts'>>>
 > {
-  return (await getCollection('posts')).filter(
-    (post) => post.data.status === 'published',
-  );
+  return getCollection('posts', ({ data }) => data.status === 'published');
 }
 
 /**
@@ -44,7 +38,10 @@ export const postCardKind: OgCardKind = {
       throw new Error(`No published post with id "${id}"`);
     }
 
-    const { title, topicTitle, tags, timeToRead } = post.data;
+    const topicEntry = await getEntry(post.data.topic);
+    const topicTitle = topicEntry?.data.title ?? post.data.topic.id;
+
+    const { title, tags, timeToRead } = post.data;
     const fitted = await ctx.fitTitle(title, TITLE_BOX);
 
     return renderCardShell({

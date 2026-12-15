@@ -9,8 +9,7 @@
   "keywords": [
     "duckycoding",
     "webdev",
-    "astro",
-    "drizzle"
+    "astro"
   ],
   "repository": {
     "type": "git",
@@ -34,11 +33,6 @@
     "astro:build": "astro check && astro build --mode production",
     "astro:build:local": "astro build --mode development",
     "astro:preview": "astro preview",
-    "db:migrate:local": "node --env-file=.env.development ./src/db/migrate.ts",
-    "db:migrate": "node --env-file=.env.production ./src/db/migrate.ts",
-    "drizzle:generate_migrations": "drizzle-kit generate",
-    "drizzle:studio": "npx drizzle-kit studio",
-    "drizzle:seed": "node --env-file=.env.development ./src/db/seed.ts",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
@@ -48,12 +42,10 @@
   },
   "dependencies": {
     "@astrojs/mdx": "7.0.5",
-    "@astrojs/netlify": "8.2.0",
     "@astrojs/rss": "4.0.19",
     "@astrojs/sitemap": "3.7.3",
     "@iconify-json/mdi": "1.2.3",
     "@iconify-json/ph": "1.2.2",
-    "@libsql/client": "0.17.4",
     "@tailwindcss/vite": "4.3.3",
     "astro": "7.2.0",
     "astro-icon": "1.1.5",
@@ -61,17 +53,13 @@
     "astro-seo-schema": "7.0.0",
     "clsx": "2.1.1",
     "cva": "1.0.0-beta.4",
-    "drizzle-orm": "0.45.2",
-    "drizzle-zod": "0.8.3",
     "invokers-polyfill": "1.0.5",
     "markdown-it": "15.0.0",
     "sanitize-html": "2.17.6",
     "schema-dts": "1.1.5",
     "tailwind-merge": "3.6.0",
     "tailwindcss": "4.3.3",
-    "takumi-js": "2.7.0",
-    "yaml": "2.9.0",
-    "zod": "4.4.3"
+    "takumi-js": "2.7.0"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.10",
@@ -79,7 +67,6 @@
     "@commitlint/config-conventional": "21.2.0",
     "@types/markdown-it": "14.1.2",
     "@types/sanitize-html": "2.16.1",
-    "drizzle-kit": "0.31.10",
     "eslint": "10.8.1",
     "eslint-config-prettier": "10.1.8",
     "eslint-plugin-astro": "1.7.0",

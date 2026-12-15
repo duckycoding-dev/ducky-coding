@@ -2,11 +2,6 @@
   command = "npm run astro:build"
   publish = "dist"
 
-# Prevent PR deploy previews from running migrations or syncing content against
-# the production Turso database when preview env vars inherit production ones.
-[context.deploy-preview.environment]
-  DB_SYNC = "skip"
-
 # Baseline security headers applied across all routes.
 # Note: Netlify already sets Strict-Transport-Security on custom HTTPS domains.
 [[headers]]
@@ -16,3 +11,11 @@
     Referrer-Policy = "strict-origin-when-cross-origin"
     X-Frame-Options = "SAMEORIGIN"
     Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+
+# Content-hashed Astro assets (CSS, JS, fonts, optimised images) never change
+# at the same URL — cache immutably in browsers so navigations never revalidate
+# stylesheets/images or flash unstyled frames (previously added by @astrojs/netlify).
+[[headers]]
+  for = "/_astro/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"

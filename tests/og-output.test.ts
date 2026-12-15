@@ -89,4 +89,21 @@ describe('generated OG cards', () => {
       expect(enclosure).toMatch(/\.webp"/);
     }
   });
+
+  it('emits a valid static search-index.json with optimised thumbnails only', async () => {
+    const raw = await readFile(path.join(DIST, 'search-index.json'), 'utf-8');
+    const parsed = JSON.parse(raw) as {
+      posts: { slug: string; bannerSrc: string }[];
+      memes: { slug: string; imageSrc: string }[];
+    };
+
+    expect(parsed.posts.length).toBeGreaterThanOrEqual(3);
+    expect(parsed.memes.length).toBeGreaterThanOrEqual(3);
+    for (const post of parsed.posts) {
+      expect(post.bannerSrc).toMatch(/\.avif$/);
+    }
+    for (const meme of parsed.memes) {
+      expect(meme.imageSrc).toMatch(/\.avif$/);
+    }
+  });
 });

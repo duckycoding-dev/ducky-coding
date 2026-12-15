@@ -17,7 +17,6 @@ export default defineConfig({
       '@assets': fromRoot('./src/assets'),
       '@services': fromRoot('./src/services'),
       '@typings': fromRoot('./src/types'),
-      '@db': fromRoot('./src/db'),
       '@libs': fromRoot('./src/libs'),
     },
   },

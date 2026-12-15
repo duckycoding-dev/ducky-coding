@@ -3,12 +3,33 @@ import { formatReadTime } from '@utils/read-time/read-time';
 
 const MAX_VISIBLE_TAGS = 2;
 
+export interface PostCardItem {
+  slug: string;
+  title: string;
+  summary: string;
+  author: string;
+  publishedAt?: Date | number | null;
+  createdAt: Date | number;
+  timeToRead: number;
+}
+
 interface PostCardPresentationInput {
-  publishedAt: number | null;
-  createdAt: number;
+  publishedAt?: Date | number | null;
+  createdAt: Date | number;
   timeToRead: number;
   tags: string[];
   author: string;
+}
+
+export interface PostCardPresentation {
+  publicationDate: Date;
+  publicationDateLabel: string;
+  readTimeLabel: string;
+  visibleTags: string[];
+  hiddenTags: string[];
+  hiddenTagCount: number;
+  hiddenTagsLabel: string | null;
+  authorLabel: string | null;
 }
 
 export const getPostCardPresentation = ({
@@ -17,7 +38,7 @@ export const getPostCardPresentation = ({
   timeToRead,
   tags,
   author,
-}: PostCardPresentationInput) => {
+}: PostCardPresentationInput): PostCardPresentation => {
   const publicationDate = new Date(publishedAt ?? createdAt);
   const visibleTags = tags.slice(0, MAX_VISIBLE_TAGS);
   const hiddenTags = tags.slice(MAX_VISIBLE_TAGS);

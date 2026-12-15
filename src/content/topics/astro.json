@@ -1,7 +1,7 @@
 {
   "title": "Astro",
   "slug": "astro",
-  "imagePath": "topics/astro_logo.png",
+  "image": "../../assets/images/topics/astro_logo.png",
   "description": "Modern web framework for building fast, content-focused websites",
   "accentColor": "#bc52ee",
   "externalLink": "https://astro.build"

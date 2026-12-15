@@ -10,7 +10,7 @@ Run from the repository root before committing or opening a PR:
 - `npm run lint` — ESLint flat config (use `npm run lint:fix` to auto-fix)
 - `npm run format:check` — Prettier check (use `npm run format` to format)
 - `npm test` — Vitest unit & integration tests (note: `tests/og-output.test.ts` verifies `dist/` from a local build)
-- `npm run astro:build:local` — local build against `.env.development` (local SQLite `database/content.db`); pass `DB_SYNC=skip` to skip DB migrations/sync
+- `npm run astro:build:local` — local static build (`dist/`, no environment variables or database required)
 
 ## Conventions
 
@@ -25,7 +25,7 @@ Run from the repository root before committing or opening a PR:
 - Strict mode with all checks enabled (see `tsconfig.json`)
 - `erasableSyntaxOnly: true` — use `import type` for type-only imports
 - `noUncheckedIndexedAccess: true` — indexed access returns `T | undefined`
-- Path aliases: `@components/`, `@layouts/`, `@content/`, `@utils/`, `@styles/`, `@assets/`, `@db/`, `@typings/`, `@libs/`, `@data/`
+- Path aliases: `@components/`, `@layouts/`, `@content/`, `@utils/`, `@styles/`, `@assets/`, `@typings/`, `@libs/`, `@data/`
 
 ### Formatting & Linting
 
@@ -44,17 +44,17 @@ Run from the repository root before committing or opening a PR:
 ### Code Style & Architecture
 
 - **`undefined` over `null`** — prefer `undefined` for absent values in application code
-- **function return types** — always define explicitly, do not rely on inference
+- **function return types** — always define explicitly, do not rely on inference (except Zod schema factories where widening erases shape inference)
 - **promises** — prefer `try/catch/finally` with `await` over `.then()` chaining
 - **avoid `!` assertions** — prefer clean typesafe code
 - **use `import type`** — whenever importing a type
 - **utils vs libs** — `utils/` for generic reusable utilities, `libs/` for wrappers of external libraries
 - **No React** — use pure `.astro` components only; provide clear justification if something else is needed
-- **prefer discriminated union responses over throws** — service layers return `{ success: true, data } | { success: false, error }`, caller handles via `success` field
+- **prefer discriminated union responses over throws** — validation/parsing layers return `{ success: true, data } | { success: false, error }`, caller handles via `success` field
 - **components** — one folder per component under `src/components/<name>/`; domain-agnostic primitives (`Card`, `Link`, `Tag`, `Pagination`) live alongside feature components (`memes`, `search`, `navbar`)
 - **props** — minimum viable interface needed; working with Tailwind almost always requires `class`
 - **CVA** — use for multi-variant components; prefer `class:list` for 1–2 conditional classes
-- **data fetching** — all DB access goes through the service layer (`*.service.ts`), only in `.astro` frontmatter; ESLint enforces this
+- **content access** — all content queries go through Astro 7 Content Collections helpers in `src/utils/content/content.ts` (using native `image()` and `reference('topics')`); `/search` is statically prerendered and filters client-side against the build-time `/search-index.json` endpoint
 - **mark incomplete components** — `{/* USABLE BUT NOT COMPLETED */}`
 
 ### Modern Web Platform & Browser Support

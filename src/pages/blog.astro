@@ -1,13 +1,12 @@
 ---
-import { type ImageMetadata } from 'astro';
-import { getCollection } from 'astro:content';
 import type { ItemList } from 'schema-dts';
 
 import BriefPostCard from '@components/card/BriefPostCard.astro';
 import PostCard from '@components/card/PostCard.astro';
+import DuckIcon from '@components/icons/duck-icon/DuckIcon.astro';
 import HolyGrailLayout from '@layouts/holy-grail-layout/HolyGrailLayout.astro';
+import { getPublishedPosts } from '@utils/content/content';
 import { WEBSITE_FIRST_PUBLISHING_DATE, WEBSITE_ROOT } from '@utils/globals';
-import { matchImageFromGlobImport } from '@utils/images/images';
 import { DuckyCodingBlog } from '@utils/json-ld/blog';
 import { buildBreadcrumb } from '@utils/json-ld/breadcrumb';
 import { BLOG_ID, buildGraph } from '@utils/json-ld/graph';
@@ -15,70 +14,15 @@ import { DuckyCodingPerson } from '@utils/json-ld/person';
 import { DuckyCodingPublisher } from '@utils/json-ld/publisher';
 import { buildCollectionPage } from '@utils/json-ld/webpage';
 import { DuckyCodingWebsite } from '@utils/json-ld/website';
-import { serverLogger } from '@utils/logs/logger';
 import { buildPageSeo } from '@utils/seo/page-seo';
-import DuckIcon from '../components/icons/duck-icon/DuckIcon.astro';
-import { PostsService } from '../db/features/posts/posts.service';
 
-const postsCollection = (await getCollection('posts'))
-  .map((entry) => ({
-    id: entry.id,
-    tags: entry.data.tags,
-    status: entry.data.status,
-  }))
-  .filter((post) => post.status === 'published'); // in astro 5 "slug" became "id", which corresponds to the filename of the content file
-const postsWithBannerImage = (
-  await PostsService.getPostsWithBannerBySlugs(
-    postsCollection.map((post) => post.id),
-  )
-).filter(
-  (postWithBannerImage) => postWithBannerImage.post.status === 'published',
-);
+const publishedPosts = await getPublishedPosts();
 
-const images = import.meta.glob<{ default: ImageMetadata }>(
-  `/src/assets/images/**/*.{jpeg,jpg,png,gif,webp,svg}`,
-);
-
-const processedPostsWithImages = (
-  await Promise.all(
-    postsWithBannerImage.map(async (post) => {
-      let processedImage: ImageMetadata | undefined;
-      const imageToFindPath = `${post.post.bannerImagePath}`;
-      if (imageToFindPath) {
-        processedImage = await matchImageFromGlobImport(
-          images,
-          imageToFindPath,
-          serverLogger,
-        );
-      }
-
-      const postTags =
-        postsCollection.find((p) => p.id === post.post.slug)?.tags || [];
-
-      return {
-        ...post,
-        processedBannerImage: processedImage ?? null,
-        tags: postTags,
-      };
-    }),
-  )
-).sort((postA, postB) => {
-  // First, sort by lastPostDate (descending)
-  const dateA = postA.post.publishedAt ?? 0;
-  const dateB = postB.post.publishedAt ?? 0;
-  if (dateA > dateB) return -1;
-  if (dateA < dateB) return 1;
-  // If lastPostDate is equal, sort by title (ascending)
-  const titleA = postA.post.title?.toLowerCase() ?? '';
-  const titleB = postB.post.title?.toLowerCase() ?? '';
-  return titleA.localeCompare(titleB);
-});
-
-const lastPostDateAsISOString = processedPostsWithImages[0]?.post.publishedAt
-  ? new Date(processedPostsWithImages[0].post.publishedAt).toISOString()
+const lastPostDateAsISOString = publishedPosts[0]
+  ? new Date(publishedPosts[0].publishedAtMs).toISOString()
   : WEBSITE_FIRST_PUBLISHING_DATE;
 
-const featuredPosts: typeof processedPostsWithImages = []; // todo implmement featured posts logic when we have enough posts: we will also need to only fetch X number of posts to show in this page; if that number is reached, we need to show a text inviting the user to check the topics page for older content
+const featuredPosts: typeof publishedPosts = []; // todo implement featured posts logic when we have enough posts
 
 const pageUrl = Astro.url.href;
 
@@ -89,12 +33,12 @@ const postsItemList: ItemList = {
   '@type': 'ItemList',
   '@id': `${pageUrl}#posts`,
   name: "DuckyCoding's posts",
-  numberOfItems: processedPostsWithImages.length,
-  itemListElement: processedPostsWithImages.map(({ post }, index) => ({
+  numberOfItems: publishedPosts.length,
+  itemListElement: publishedPosts.map(({ entry, slug }, index) => ({
     '@type': 'ListItem' as const,
     position: index + 1,
-    url: `${WEBSITE_ROOT}/posts/${post.slug}`,
-    name: post.title,
+    url: `${WEBSITE_ROOT}/posts/${slug}`,
+    name: entry.data.title,
   })),
 };
 
@@ -122,8 +66,7 @@ const blogPageJsonLd = {
   seoProps={buildPageSeo({
     title: 'Blog',
     ogTitle: "DuckyCoding's blog",
-    description:
-      'Browse articles on web development — from TypeScript and Astro to frontend patterns and developer tooling. New posts published regularly.',
+    description: blogDescription,
     pageUrl,
     keywords: 'DuckyCoding, web development, blog, articles, guides, posts',
   })}
@@ -141,36 +84,43 @@ const blogPageJsonLd = {
     </small>
   </p>
   {
-    processedPostsWithImages.length > 0 ? (
+    publishedPosts.length > 0 ? (
       <div class={`grid-layout ${featuredPosts.length ? 'gap-8' : ''}`}>
         <section class='[grid-area:latest]'>
           <h2 class='border-comic border-secondary from-accent-200 to-accent2-200 shadow-comic mb-4 rounded-xl border-4 bg-gradient-to-br px-4 py-2 text-2xl font-extrabold'>
             Latest posts
           </h2>
           <ul class='grid gap-6'>
-            {processedPostsWithImages.map(
-              ({ post, image, tags, processedBannerImage }, i) => {
-                return (
-                  <li>
-                    <PostCard
-                      class='block'
-                      widths={[300, 450, 600, 900, 1200, 1500]}
-                      sizes={
-                        featuredPosts.length > 0
-                          ? '(max-width: 511px) calc(100vw - 2rem), (max-width: 976px) 36vw, (max-width: 1300px) 24vw, 310px'
-                          : '(max-width: 511px) calc(100vw - 2rem), (max-width: 1300px) 36vw, 460px'
-                      }
-                      post={post}
-                      tags={tags}
-                      bannerImage={processedBannerImage || null}
-                      loading={i < 4 ? 'eager' : 'lazy'}
-                      fetchPriority={i === 0 ? 'high' : undefined}
-                      imageAlt={image?.alt || 'Banner image for ' + post.title}
-                    />
-                  </li>
-                );
-              },
-            )}
+            {publishedPosts.map(({ entry, slug }, i) => (
+              <li>
+                <PostCard
+                  class='block'
+                  widths={[300, 450, 600, 900, 1200, 1500]}
+                  sizes={
+                    featuredPosts.length > 0
+                      ? '(max-width: 511px) calc(100vw - 2rem), (max-width: 976px) 36vw, (max-width: 1300px) 24vw, 310px'
+                      : '(max-width: 511px) calc(100vw - 2rem), (max-width: 1300px) 36vw, 460px'
+                  }
+                  post={{
+                    slug,
+                    title: entry.data.title,
+                    summary: entry.data.summary,
+                    author: entry.data.author,
+                    createdAt: entry.data.createdAt,
+                    publishedAt: entry.data.publishedAt,
+                    timeToRead: entry.data.timeToRead,
+                  }}
+                  tags={entry.data.tags}
+                  bannerImage={entry.data.bannerImage ?? null}
+                  loading={i < 4 ? 'eager' : 'lazy'}
+                  fetchPriority={i === 0 ? 'high' : undefined}
+                  imageAlt={
+                    entry.data.bannerImageAlt ??
+                    `Banner image for ${entry.data.title}`
+                  }
+                />
+              </li>
+            ))}
           </ul>
         </section>
         {featuredPosts.length > 0 ? (
@@ -179,10 +129,13 @@ const blogPageJsonLd = {
               Featured
             </h2>
             <ol class='flex flex-col gap-4'>
-              {featuredPosts.map(({ post, tags }) => (
+              {featuredPosts.map(({ entry, slug }) => (
                 <li>
-                  <BriefPostCard post={post} tags={tags}>
-                    {post.title}
+                  <BriefPostCard
+                    post={{ slug, title: entry.data.title }}
+                    tags={entry.data.tags}
+                  >
+                    {entry.data.title}
                   </BriefPostCard>
                 </li>
               ))}
@@ -227,8 +180,5 @@ const blogPageJsonLd = {
         'latest'
         'trending';
     }
-    /* .trending {
-      display: none;
-    } */
   }
 </style>

@@ -1,64 +1,34 @@
 ---
 import { Image } from 'astro:assets';
-import { getCollection } from 'astro:content';
 import type { ItemList } from 'schema-dts';
 
+import CalendarIcon from '@components/icons/CalendarIcon.astro';
+import PersonIcon from '@components/icons/PersonIcon.astro';
 import Link from '@components/link/Link.astro';
 import HolyGrailLayout from '@layouts/holy-grail-layout/HolyGrailLayout.astro';
+import { getAllMemes } from '@utils/content/content';
 import { formatDisplayDate, formatIsoDate } from '@utils/dates/format-date';
+import { WEBSITE_FIRST_PUBLISHING_DATE, WEBSITE_ROOT } from '@utils/globals';
 import { getImageWidths } from '@utils/images/images';
 import { buildBreadcrumb } from '@utils/json-ld/breadcrumb';
 import { buildGraph } from '@utils/json-ld/graph';
+import { DuckyCodingPerson } from '@utils/json-ld/person';
 import { DuckyCodingPublisher } from '@utils/json-ld/publisher';
 import { buildCollectionPage } from '@utils/json-ld/webpage';
 import { DuckyCodingWebsite } from '@utils/json-ld/website';
 import { buildPageSeo } from '@utils/seo/page-seo';
 import { memeImageTransitionName } from '@utils/view-transitions/view-transition-name';
-import CalendarIcon from '../../components/icons/CalendarIcon.astro';
-import PersonIcon from '../../components/icons/PersonIcon.astro';
-import {
-  WEBSITE_FIRST_PUBLISHING_DATE,
-  WEBSITE_ROOT,
-} from '../../utils/globals';
-import { matchImageFromGlobImport } from '../../utils/images/images';
-import { DuckyCodingPerson } from '../../utils/json-ld/person';
-import { serverLogger } from '../../utils/logs/logger';
 
 // TODO: add a separate RSS feed for memes
-// TODO: decide if we will keep this as a single page with all memes loaded at once, or if should will implement pagination once the number of memes grows
+// TODO: decide if we will keep this as a single page with all memes loaded at once, or if we should implement pagination once the number of memes grows
 
-const memesImages = import.meta.glob<{ default: ImageMetadata }>(
-  `/src/assets/images/memes/**/*.{jpeg,jpg,png,gif,webp,svg}`,
-);
-
-const memes = (await getCollection('memes')).sort(
-  (a, b) =>
-    new Date(b.data.createdAt).valueOf() - new Date(a.data.createdAt).valueOf(),
-);
-
-const memesWithProcessedImage = (
-  await Promise.all(
-    memes.map(async (meme) => {
-      const processedImage = await matchImageFromGlobImport(
-        memesImages,
-        meme.data.imagePath,
-        serverLogger,
-      );
-      const res = { ...meme, processedImage };
-      return res;
-    }),
-  )
-).filter(
-  (meme) => meme.processedImage !== undefined,
-) as ((typeof memes)[number] & {
-  processedImage: ImageMetadata;
-})[]; // Ensure processedImage is defined, type inference is not working correctly with filter
+const memes = await getAllMemes();
 const pageUrl = Astro.url.href;
 
 const memesDescription =
   'A collection of programming memes and developer humor by DuckyCoding. Relatable content for anyone who writes code.';
 
-const memesLastModified = memes[0]?.data?.createdAt
+const memesLastModified = memes[0]?.data.createdAt
   ? new Date(memes[0].data.createdAt).toISOString()
   : WEBSITE_FIRST_PUBLISHING_DATE;
 
@@ -66,8 +36,8 @@ const memesItemList: ItemList = {
   '@type': 'ItemList',
   '@id': `${pageUrl}#memes`,
   name: "DuckyCoding's Memes",
-  numberOfItems: memesWithProcessedImage.length,
-  itemListElement: memesWithProcessedImage.map((meme, index) => ({
+  numberOfItems: memes.length,
+  itemListElement: memes.map((meme, index) => ({
     '@type': 'ListItem' as const,
     position: index + 1,
     url: new URL(`/memes/${meme.id}/`, WEBSITE_ROOT).href,
@@ -98,8 +68,7 @@ const memesJsonLd = {
 <HolyGrailLayout
   seoProps={buildPageSeo({
     title: "Ducky's tech memes",
-    description:
-      'A collection of programming memes and developer humor by DuckyCoding. Relatable content for anyone who writes code.',
+    description: memesDescription,
     pageUrl,
     keywords: 'DuckyCoding, memes, tech, web development, developer',
   })}
@@ -118,9 +87,9 @@ const memesJsonLd = {
     </small>
   </p>
   {
-    memesWithProcessedImage.length > 0 ? (
+    memes.length > 0 ? (
       <section class='grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3'>
-        {memesWithProcessedImage.map((meme, index) => (
+        {memes.map((meme, index) => (
           <Link
             variant={'unstyled'}
             href={`/memes/${meme.id}/`}
@@ -133,8 +102,8 @@ const memesJsonLd = {
               <Image
                 style={`view-transition-name: ${memeImageTransitionName(meme.id)}`}
                 format={'avif'}
-                src={meme.processedImage}
-                widths={getImageWidths(meme.processedImage.width)}
+                src={meme.data.image}
+                widths={getImageWidths(meme.data.image.width)}
                 sizes={`
                   (max-width: 479px) calc(100vw - 4rem),
                   (min-width: 480px) and (max-width: 767px) calc(50vw - 3.75rem),

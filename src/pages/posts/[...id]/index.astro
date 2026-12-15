@@ -1,22 +1,17 @@
 ---
-import type { ImageMetadata } from 'astro';
 import { getImage, Image } from 'astro:assets';
-import { getCollection } from 'astro:content';
 import type { BlogPosting } from 'schema-dts';
 
 import DuckyCodingLogo from '@assets/images/DuckyCoding_logo.png';
 import Link from '@components/link/Link.astro';
 import ScrollToTopButton from '@components/scroll-to-top-button/ScrollToTopButton.astro';
 import Tag from '@components/tag/Tag.astro';
-import type { Image as BannerImage } from '@db/features/images/images.model';
-import { ImagesService } from '@db/features/images/images.service';
-import { PostsService } from '@db/features/posts/posts.service';
-import { TopicsService } from '@db/features/topics/topics.service';
 import HolyGrailLayout from '@layouts/holy-grail-layout/HolyGrailLayout.astro';
 import MarkdownContent from '@layouts/markdown-content/MarkdownContent.astro';
+import { getPublishedPosts } from '@utils/content/content';
 import { formatDisplayDate, formatIsoDate } from '@utils/dates/format-date';
 import { WEBSITE_FIRST_PUBLISHING_DATE, WEBSITE_ROOT } from '@utils/globals';
-import { getImageWidths, matchImageFromGlobImport } from '@utils/images/images';
+import { getImageWidths } from '@utils/images/images';
 import { DuckyCodingBlog } from '@utils/json-ld/blog';
 import { buildBreadcrumb } from '@utils/json-ld/breadcrumb';
 import { blogRef, buildGraph, orgRef } from '@utils/json-ld/graph';
@@ -25,100 +20,54 @@ import { DuckyCodingPublisher } from '@utils/json-ld/publisher';
 import { TopicThing } from '@utils/json-ld/thing';
 import { buildWebPage } from '@utils/json-ld/webpage';
 import { DuckyCodingWebsite } from '@utils/json-ld/website';
-import { serverLogger } from '@utils/logs/logger';
 import { ogCardUrl } from '@utils/og/og-paths';
 import { buildPageSeo } from '@utils/seo/page-seo';
 import { postImageTransitionName } from '@utils/view-transitions/view-transition-name';
 
-// 1. Generate a new path for every collection entry
 export async function getStaticPaths() {
-  const postsEntries = (await getCollection('posts')).filter(
-    (post) => post.data.status === 'published',
-  );
+  const posts = await getPublishedPosts();
 
-  // One query for every banner instead of one per post — each is a network
-  // round trip against remote Turso during a production build.
-  const bannerPaths = postsEntries
-    .map((entry) => entry.data.bannerImagePath)
-    .filter((imagePath): imagePath is string => imagePath !== undefined);
-
-  const bannerImages: BannerImage[] =
-    bannerPaths.length > 0
-      ? await ImagesService.getImagesByPaths(bannerPaths)
-      : [];
-
-  const bannerImageByPath = new Map<string, BannerImage>(
-    bannerImages.map((image) => [image.path, image]),
-  );
-
-  return postsEntries.map((entry) => {
-    const bannerPath = entry.data.bannerImagePath;
-    return {
-      params: { id: decodeURI(entry.id) },
-      props: {
-        entry,
-        bannerImage: bannerPath ? bannerImageByPath.get(bannerPath) : undefined,
-      },
-    };
-  });
-}
-// 2. For your template, you can get the entry directly from the prop
-const { entry, bannerImage } = Astro.props;
-
-let processedImage: ImageMetadata | undefined;
-const imageToFindPath = bannerImage?.path;
-const images = import.meta.glob<{ default: ImageMetadata }>(
-  `/src/assets/images/**/*.{jpeg,jpg,png,gif,webp,svg}`,
-);
-if (imageToFindPath) {
-  processedImage = await matchImageFromGlobImport(
-    images,
-    imageToFindPath,
-    serverLogger,
-  );
+  return posts.map((post) => ({
+    params: { id: decodeURI(post.slug) },
+    props: { post },
+  }));
 }
 
-const postFromDb = await PostsService.getPostBySlug(entry.id); // in astro 5 "slug" became "id", which corresponds to the filename of the content file
+const { post } = Astro.props;
+const { entry, topic, publishedAtMs, updatedAtMs } = post;
 
 const pageUrl = Astro.url.href;
-
-const topicFromDb = await TopicsService.getTopic(entry.data.topicTitle);
-const topicSlug = topicFromDb?.slug ?? entry.data.topicTitle.toLowerCase();
-
-const publishedTimestamp = postFromDb?.publishedAt ?? postFromDb?.createdAt;
-const modifiedTimestamp = postFromDb?.updatedAt ?? publishedTimestamp;
+const topicTitle = topic.data.title;
+const topicSlug = topic.data.slug;
+const bannerImage = entry.data.bannerImage;
 
 const publishedAt = new Date(
-  publishedTimestamp || WEBSITE_FIRST_PUBLISHING_DATE,
+  publishedAtMs || WEBSITE_FIRST_PUBLISHING_DATE,
 ).toISOString();
 const modifiedAt = new Date(
-  modifiedTimestamp || WEBSITE_FIRST_PUBLISHING_DATE,
+  updatedAtMs || WEBSITE_FIRST_PUBLISHING_DATE,
 ).toISOString();
 
 const author = AuthorPerson(entry.data.author);
 
 // Structured data keeps the banner illustration — it is a better representative
 // image for a BlogPosting than a title card — but must reference an optimised
-// derivative, not `processedImage.src`. Referencing the original is what makes
+// derivative, not `bannerImage.src`. Referencing the original is what makes
 // Astro emit the full-size source PNG purely to satisfy a metadata URL.
 const STRUCTURED_DATA_IMAGE_WIDTH = 1200;
 
-// `getImage` returns a GetImageResult, which carries `src` but not `width` and
-// `height`, so the dimensions are derived from the source's aspect ratio at the
-// width requested above.
-const optimisedBanner = processedImage
+const optimisedBanner = bannerImage
   ? {
       src: (
         await getImage({
-          src: processedImage,
+          src: bannerImage,
           width: STRUCTURED_DATA_IMAGE_WIDTH,
           format: 'webp',
         })
       ).src,
       width: STRUCTURED_DATA_IMAGE_WIDTH,
       height: Math.round(
-        (STRUCTURED_DATA_IMAGE_WIDTH * processedImage.height) /
-          processedImage.width,
+        (STRUCTURED_DATA_IMAGE_WIDTH * bannerImage.height) / bannerImage.width,
       ),
     }
   : undefined;
@@ -126,8 +75,7 @@ const imageSource = optimisedBanner ?? DuckyCodingLogo;
 const imageIsBanner = optimisedBanner !== undefined;
 const imageContentUrl = new URL(imageSource.src, WEBSITE_ROOT).href;
 const imageAlt = imageIsBanner
-  ? bannerImage?.alt ||
-    `Post banner cover related to "${entry.data.topicTitle}"`
+  ? entry.data.bannerImageAlt || `Post banner cover related to "${topicTitle}"`
   : "DuckyCoding's logo";
 
 const blogPosting: BlogPosting = {
@@ -150,9 +98,9 @@ const blogPosting: BlogPosting = {
     description: imageAlt,
   },
   keywords: entry.data.tags.join(', '),
-  articleSection: entry.data.topicTitle,
+  articleSection: topicTitle,
   inLanguage: entry.data.language || 'en',
-  about: TopicThing({ title: entry.data.topicTitle, slug: topicSlug }),
+  about: TopicThing({ title: topicTitle, slug: topicSlug }),
   isPartOf: blogRef(),
   potentialAction: {
     '@type': 'ReadAction',
@@ -199,9 +147,6 @@ const blogPostJsonLd = {
     pageUrl,
     keywords: entry.data.tags.join(', '),
     ogType: 'article',
-    // Always the generated card: purpose-built at 1200x630, tens of KB rather
-    // than the megabytes an unoptimised banner costs, and correctly proportioned
-    // for social previews.
     image: {
       src: ogCardUrl('posts', entry.id),
       width: 1200,
@@ -216,7 +161,7 @@ const blogPostJsonLd = {
     article: {
       publishedTime: publishedAt,
       modifiedTime: modifiedAt,
-      section: entry.data.topicTitle,
+      section: topicTitle,
       authors: [entry.data.author],
       tags: entry.data.tags,
     },
@@ -227,21 +172,21 @@ const blogPostJsonLd = {
     class='from-accent-300 to-accent2-300 shadow-comic mx-auto grid items-center border-4 bg-linear-to-br px-4 py-4 lg:max-w-[80%]'
   >
     {
-      bannerImage && processedImage ? (
+      bannerImage ? (
         <Image
           style={`view-transition-name: ${postImageTransitionName(entry.id)}`}
           format='avif'
-          src={processedImage}
+          src={bannerImage}
           alt={
-            bannerImage.alt ??
-            `Post banner cover related to ${entry.data.topicTitle}`
+            entry.data.bannerImageAlt ??
+            `Post banner cover related to ${topicTitle}`
           }
-          title={entry.data.topicTitle}
+          title={topicTitle}
           loading={'eager'}
           fetchpriority={'high'}
           decoding={'sync'}
           class='border-secondary aspect-video max-h-[440px] w-full justify-self-center border-6 object-cover'
-          widths={getImageWidths(processedImage.width)}
+          widths={getImageWidths(bannerImage.width)}
           sizes={`
             (max-width: 767px) calc(80vw - 4rem),
             (max-width: 1300px) calc(80vw - 6rem),
@@ -272,11 +217,11 @@ const blogPostJsonLd = {
           {entry.data.timeToRead > 1 ? 'minutes' : 'minute'}
         </p>
         {
-          publishedTimestamp ? (
+          publishedAtMs ? (
             <p class='text-center text-base italic'>
               Published on:{' '}
-              <time datetime={formatIsoDate(publishedTimestamp)}>
-                {formatDisplayDate(publishedTimestamp)}
+              <time datetime={formatIsoDate(publishedAtMs)}>
+                {formatDisplayDate(publishedAtMs)}
               </time>
             </p>
           ) : null
@@ -285,26 +230,20 @@ const blogPostJsonLd = {
       {
         entry.data.tags.length > 0 ? (
           <div class='flex flex-wrap justify-center gap-2'>
-            {entry.data.topicTitle && (
-              <Link
-                variant='contained'
-                href={`/topics/${topicSlug}`}
-                class='border-secondary rounded-full border-none p-0'
-              >
-                <Tag color='accent'>{entry.data.topicTitle}</Tag>
-              </Link>
-            )}
+            <Link
+              variant='contained'
+              href={`/topics/${topicSlug}`}
+              class='border-secondary rounded-full border-none p-0'
+            >
+              <Tag color='accent'>{topicTitle}</Tag>
+            </Link>
             {entry.data.tags
-              .filter((tag) => tag !== entry.data.topicTitle)
-              .map((tag, index) => {
-                return (
-                  <Tag
-                    class={`${index % 2 === 0 ? 'bg-accent2' : 'bg-accent'}`}
-                  >
-                    {tag}
-                  </Tag>
-                );
-              })}
+              .filter((tag) => tag !== topicTitle)
+              .map((tag, index) => (
+                <Tag class={`${index % 2 === 0 ? 'bg-accent2' : 'bg-accent'}`}>
+                  {tag}
+                </Tag>
+              ))}
           </div>
         ) : null
       }
@@ -312,18 +251,18 @@ const blogPostJsonLd = {
   </section>
   <MarkdownContent entry={entry} />
   {
-    modifiedTimestamp && modifiedTimestamp !== publishedTimestamp ? (
+    updatedAtMs && updatedAtMs !== publishedAtMs ? (
       <p class='mt-8 text-center text-base italic'>
         Last updated on:{' '}
-        <time datetime={formatIsoDate(modifiedTimestamp)}>
-          {formatDisplayDate(modifiedTimestamp)}
+        <time datetime={formatIsoDate(updatedAtMs)}>
+          {formatDisplayDate(updatedAtMs)}
         </time>
       </p>
-    ) : publishedTimestamp ? (
+    ) : publishedAtMs ? (
       <p class='mt-8 text-center text-base italic'>
         Published on:{' '}
-        <time datetime={formatIsoDate(publishedTimestamp)}>
-          {formatDisplayDate(publishedTimestamp)}
+        <time datetime={formatIsoDate(publishedAtMs)}>
+          {formatDisplayDate(publishedAtMs)}
         </time>
       </p>
     ) : null
