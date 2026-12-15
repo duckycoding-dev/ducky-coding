@@ -66,7 +66,7 @@ const searchPosts = async (
               SELECT DISTINCT ${postsTagsTable.tagName} AS tag_name
               FROM ${postsTagsTable}
               WHERE ${postsTagsTable.postId} = ${postsTable.id}
-              ORDER BY tag_name ASC
+              ORDER BY tag_name COLLATE NOCASE ASC, tag_name ASC
             )
           ),
           '[]'
