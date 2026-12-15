@@ -87,7 +87,7 @@ export async function buildSyncImages(dbConfig: DbConfig): Promise<{
   const projectRoot = process.cwd();
   const imageGlobPattern = path.join(
     projectRoot,
-    'src/assets/images/**/*.{png,jpg,jpeg,gif,svg}',
+    'src/assets/images/**/*.{png,jpg,jpeg,gif,webp,avif,svg}',
   );
 
   const absolutePaths: string[] = [];

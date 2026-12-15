@@ -59,32 +59,46 @@ const searchPosts = async (
         bannerImagePath: postsTable.bannerImagePath,
         publishedAt: postsTable.publishedAt,
         timeToRead: postsTable.timeToRead,
-        tagNames: sql<
-          string | null
-        >`GROUP_CONCAT(DISTINCT ${postsTagsTable.tagName})`,
+        tagNamesJson: sql<string>`COALESCE(
+          (
+            SELECT json_group_array(tag_name)
+            FROM (
+              SELECT DISTINCT ${postsTagsTable.tagName} AS tag_name
+              FROM ${postsTagsTable}
+              WHERE ${postsTagsTable.postId} = ${postsTable.id}
+              ORDER BY tag_name ASC
+            )
+          ),
+          '[]'
+        )`,
       })
       .from(postsTable)
-      .leftJoin(postsTagsTable, eq(postsTable.id, postsTagsTable.postId))
       .where(whereClause)
-      .groupBy(postsTable.id)
       .orderBy(sql`${postsTable.publishedAt} DESC`)
       .limit(pageSize)
       .offset(offset)
       .all(),
   ]);
 
-  const results: PostSearchResult[] = rows.map((row) => ({
-    id: row.id,
-    slug: row.slug,
-    title: row.title,
-    summary: row.summary,
-    author: row.author,
-    topicTitle: row.topicTitle,
-    bannerImagePath: row.bannerImagePath,
-    publishedAt: row.publishedAt,
-    timeToRead: row.timeToRead,
-    tags: row.tagNames ? row.tagNames.split(',') : [],
-  }));
+  const results: PostSearchResult[] = rows.map((row) => {
+    const parsedTags = JSON.parse(row.tagNamesJson) as unknown;
+    const tags = Array.isArray(parsedTags)
+      ? parsedTags.filter((tag): tag is string => typeof tag === 'string')
+      : [];
+
+    return {
+      id: row.id,
+      slug: row.slug,
+      title: row.title,
+      summary: row.summary,
+      author: row.author,
+      topicTitle: row.topicTitle,
+      bannerImagePath: row.bannerImagePath,
+      publishedAt: row.publishedAt,
+      timeToRead: row.timeToRead,
+      tags,
+    };
+  });
 
   return { results, total: countRow?.count ?? 0 };
 };
