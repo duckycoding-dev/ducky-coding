@@ -15,6 +15,7 @@ const { class: className, target = '#', ...props }: Props = Astro.props;
 <Link
   href={target}
   id='scroll-to-top-button'
+  data-scroll-target={target}
   variant='contained'
   size='medium'
   class={cn(
@@ -31,5 +32,9 @@ const { class: className, target = '#', ...props }: Props = Astro.props;
 <script>
   import { initScrollToTopButton } from '@utils/scripts/scrollToTopButton';
 
-  initScrollToTopButton('scroll-to-top-button');
+  const button = document.getElementById('scroll-to-top-button');
+  initScrollToTopButton(
+    'scroll-to-top-button',
+    button?.getAttribute('data-scroll-target') ?? undefined,
+  );
 </script>

@@ -240,7 +240,7 @@ const blogPostJsonLd = {
           loading={'eager'}
           fetchpriority={'high'}
           decoding={'sync'}
-          class='border-secondary aspect-video justify-self-center border-6 object-cover'
+          class='border-secondary aspect-video max-h-[440px] w-full justify-self-center border-6 object-cover'
           widths={getImageWidths(processedImage.width)}
           sizes={`
             (max-width: 767px) calc(80vw - 4rem),
@@ -255,7 +255,7 @@ const blogPostJsonLd = {
     >
       <h1
         id={'post-title'}
-        class='decoration-accent text-center text-4xl font-extrabold wrap-anywhere underline underline-offset-4'
+        class='decoration-accent text-center text-4xl font-extrabold wrap-anywhere underline decoration-4 underline-offset-8'
       >
         {entry.data.title}
       </h1>
