@@ -2,6 +2,7 @@ import type { ImageMetadata } from 'astro';
 
 import pentaNewsLogo from '@assets/images/penta_news_logo.png';
 import pvverdictLogo from '@assets/images/pvverdict_logo.png';
+import secretSantaBanner from '@assets/images/secret_santa_banner.jpg';
 import leetCodeLogo from '@assets/images/topics/leetcode_logo.png';
 import { MY_SOCIALS_LINKS, WEBSITE_ROOT } from '@utils/globals';
 
@@ -28,7 +29,7 @@ export interface Project {
 
 /**
  * Main projects, in the order they must be presented:
- * PVVerdict, DuckyCoding, Task Manager.
+ * PVVerdict, Secret Santa, DuckyCoding, Task Manager.
  */
 export const MAIN_PROJECTS: Project[] = [
   {
@@ -59,19 +60,39 @@ export const MAIN_PROJECTS: Project[] = [
     ],
   },
   {
+    title: 'Secret Santa',
+    bannerImage: secretSantaBanner,
+    imageAlt: 'Secret Santa web app banner',
+    bannerImageClass: 'bg-none bg-[#eff3f5] [&_img]:object-contain [&_img]:p-2',
+    summary:
+      'A public full-stack web application for organizing Secret Santa gift exchanges: group management, invite links, guest access, wishlists, exclusion rules and automated draw notifications via email.',
+    homeSummary:
+      'A Next.js web app to organize Secret Santa groups, invite links, wishlists, exclusion rules and automated gift-exchange draws with email notifications.',
+    technologies: [
+      'Next.js',
+      'React',
+      'TypeScript',
+      'Better Auth',
+      'Drizzle ORM',
+      'Turso',
+      'Netlify',
+    ],
+    projectUrl: 'https://secretsanta.duckycoding.dev',
+    linkActionTitle: 'Open Secret Santa',
+    secondaryLinks: [
+      {
+        label: 'Source code',
+        href: `${MY_SOCIALS_LINKS.github}/secret-santa`,
+      },
+    ],
+  },
+  {
     title: 'DuckyCoding (this website)',
     summary:
       'My developer blog and portfolio, built to publish web-development articles, experiments and memes through a maintainable content workflow.',
     homeSummary:
       'This website is also one of my main projects: an Astro and TypeScript blog designed for fast navigation, responsive content and maintainable publishing workflows.',
-    technologies: [
-      'Astro',
-      'TypeScript',
-      'Tailwind CSS',
-      'MDX',
-      'Netlify',
-      'libSQL',
-    ],
+    technologies: ['Astro', 'TypeScript', 'Tailwind CSS', 'MDX', 'Netlify'],
     projectUrl: WEBSITE_ROOT,
     linkActionTitle: 'Live Site',
     secondaryLinks: [
