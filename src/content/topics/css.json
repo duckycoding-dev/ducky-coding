@@ -1,7 +1,7 @@
 {
   "title": "CSS",
   "slug": "css",
-  "imagePath": "topics/css_logo.png",
+  "image": "../../assets/images/topics/css_logo.png",
   "description": "Cascading Style Sheets for styling web applications",
   "accentColor": "#663399",
   "externalLink": "https://www.w3.org/Style/CSS/"

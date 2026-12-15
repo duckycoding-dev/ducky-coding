@@ -1,7 +1,7 @@
 {
   "title": "LeetCode",
   "slug": "leetcode",
-  "imagePath": "topics/leetcode_logo.png",
+  "image": "../../assets/images/topics/leetcode_logo.png",
   "description": "A platform for preparing technical coding interviews",
   "accentColor": "#ffa116",
   "externalLink": "https://leetcode.com"

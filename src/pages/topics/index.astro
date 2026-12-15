@@ -1,13 +1,11 @@
 ---
-import type { ImageMetadata } from 'astro';
 import type { ItemList } from 'schema-dts';
 
 import DuckyCodingLogo from '@assets/images/DuckyCoding_logo.png';
 import TopicCard from '@components/card/TopicCard.astro';
-import { TopicsService } from '@db/features/topics/topics.service';
 import HolyGrailLayout from '@layouts/holy-grail-layout/HolyGrailLayout.astro';
+import { getActiveTopics } from '@utils/content/content';
 import { WEBSITE_FIRST_PUBLISHING_DATE, WEBSITE_ROOT } from '@utils/globals';
-import { matchImageFromGlobImport } from '@utils/images/images';
 import { buildBreadcrumb } from '@utils/json-ld/breadcrumb';
 import { buildGraph } from '@utils/json-ld/graph';
 import { DuckyCodingPerson } from '@utils/json-ld/person';
@@ -15,52 +13,14 @@ import { DuckyCodingPublisher } from '@utils/json-ld/publisher';
 import { TopicThing } from '@utils/json-ld/thing';
 import { buildCollectionPage } from '@utils/json-ld/webpage';
 import { DuckyCodingWebsite } from '@utils/json-ld/website';
-import { serverLogger } from '@utils/logs/logger';
 import { buildPageSeo } from '@utils/seo/page-seo';
 
-const topicsWithImages = (await TopicsService.getAllTopicsWithImage()).filter(
-  (topic) => (topic.postCount ?? 0) > 0,
-);
-// Process topics and match with images
-const images = import.meta.glob<{ default: ImageMetadata }>(
-  `/src/assets/images/topics/**/*.{jpeg,jpg,png,gif,webp,svg}`,
-);
-const processedTopics = (
-  await Promise.all(
-    topicsWithImages.map(async (topic) => {
-      let processedImage: ImageMetadata | undefined;
-      const imageToFindPath = topic.image?.path;
-      if (imageToFindPath) {
-        processedImage = await matchImageFromGlobImport(
-          images,
-          imageToFindPath,
-          serverLogger,
-        );
-      }
-
-      const processedTopic = {
-        ...topic,
-        imageSrc: processedImage ?? null,
-      };
-      return processedTopic;
-    }),
-  )
-).sort((topicA, topicB) => {
-  // First, sort by lastPostDate (descending)
-  const dateA = topicA.lastPostDate ?? 0;
-  const dateB = topicB.lastPostDate ?? 0;
-  if (dateA > dateB) return -1;
-  if (dateA < dateB) return 1;
-  // If lastPostDate is equal, sort by title (ascending)
-  const titleA = topicA.title?.toLowerCase() ?? '';
-  const titleB = topicB.title?.toLowerCase() ?? '';
-  return titleA.localeCompare(titleB);
-});
+const activeTopics = await getActiveTopics();
 
 const pageUrl = Astro.url.href;
 
-const lastTopicDateAsISOString = topicsWithImages[0]?.lastPostDate
-  ? new Date(topicsWithImages[0].lastPostDate).toISOString()
+const lastTopicDateAsISOString = activeTopics[0]?.lastPostDate
+  ? new Date(activeTopics[0].lastPostDate).toISOString()
   : WEBSITE_FIRST_PUBLISHING_DATE;
 
 const topicsDescription =
@@ -70,18 +30,22 @@ const topicsItemList: ItemList = {
   '@type': 'ItemList',
   '@id': `${pageUrl}#topics`,
   name: 'Topics',
-  numberOfItems: processedTopics.length,
-  itemListElement: processedTopics.map((topic, index) => {
-    const topicThing = TopicThing({ title: topic.title, slug: topic.slug });
+  numberOfItems: activeTopics.length,
+  itemListElement: activeTopics.map(({ entry }, index) => {
+    const topicThing = TopicThing({
+      title: entry.data.title,
+      slug: entry.data.slug,
+    });
     return {
       '@type': 'ListItem' as const,
       position: index + 1,
       item: {
         ...topicThing,
         description:
-          topic.description || `Articles and tutorials about ${topic.title}`,
-        ...(topic.imageSrc && {
-          image: new URL(topic.imageSrc.src, WEBSITE_ROOT).href,
+          entry.data.description ||
+          `Articles and tutorials about ${entry.data.title}`,
+        ...(entry.data.image && {
+          image: new URL(entry.data.image.src, WEBSITE_ROOT).href,
         }),
       },
     };
@@ -111,8 +75,7 @@ const topicsPageJsonLd = {
   seoProps={buildPageSeo({
     title: 'Topics',
     ogTitle: "DuckyCoding's blog posts topics",
-    description:
-      'Explore web development topics on DuckyCoding — tutorials and articles organized by subject, from TypeScript to frontend architecture.',
+    description: topicsDescription,
     pageUrl,
     keywords: 'DuckyCoding, web development, topics, posts',
   })}
@@ -132,20 +95,20 @@ const topicsPageJsonLd = {
     class='xs:grid-cols-2 grid grid-cols-1 gap-5 sm:grid-cols-[repeat(auto-fill,minmax(200px,1fr))]'
   >
     {
-      processedTopics.length === 0 && (
+      activeTopics.length === 0 && (
         <p class='col-span-full text-center text-lg font-semibold'>
           No topics available at the moment.
         </p>
       )
     }
     {
-      processedTopics.map((topic, index) => (
+      activeTopics.map(({ entry }, index) => (
         <TopicCard
-          imageSrc={topic.imageSrc || DuckyCodingLogo}
-          imageAlt={topic.image?.alt ?? `${topic.title} representation`}
-          title={topic.title}
-          slug={topic.slug}
-          accentColor={topic.accentColor || undefined}
+          imageSrc={entry.data.image ?? DuckyCodingLogo}
+          imageAlt={entry.data.imageAlt ?? `${entry.data.title} representation`}
+          title={entry.data.title}
+          slug={entry.data.slug}
+          accentColor={entry.data.accentColor}
           loading={index < 4 ? 'eager' : 'lazy'}
           fetchPriority={index === 0 ? 'high' : undefined}
         />

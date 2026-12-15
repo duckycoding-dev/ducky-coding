@@ -8,12 +8,11 @@ import DuckyCodingLogo from '@assets/images/DuckyCoding_logo.png';
 import Card from '@components/card/Card.astro';
 import Link from '@components/link/Link.astro';
 import Tag from '@components/tag/Tag.astro';
-import type { Post } from '@db/features/posts/posts.model';
 import { postImageTransitionName } from '@utils/view-transitions/view-transition-name';
-import { getPostCardPresentation } from './post-card';
+import { getPostCardPresentation, type PostCardItem } from './post-card';
 
 export interface PostCardProps extends HTMLAttributes<'a'> {
-  post: Post;
+  post: PostCardItem;
   tags: string[];
   bannerImage?: ImageMetadata | null;
   imageAlt?: string | null;
@@ -136,7 +135,7 @@ const {
   </Card>
 </Link>
 
-<style>
+<style is:global>
   .post-card-link {
     container-name: post-card;
     container-type: inline-size;
