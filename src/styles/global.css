@@ -1,7 +1,6 @@
 @import 'tailwindcss';
 @import './style-reset.css' layer(base);
 @import './themes/default.css' layer(base);
-@import './themes/dark-theme.css' layer(base);
 
 @theme {
   --breakpoint-xs: 375px;

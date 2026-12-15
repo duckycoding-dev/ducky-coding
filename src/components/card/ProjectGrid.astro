@@ -65,7 +65,7 @@ const origin = Astro.url.origin;
               imageAlt={project.imageAlt ?? `Banner image for ${project.title}`}
               imageSizes={imageSizes}
               loading={index < eagerCount ? 'eager' : 'lazy'}
-              fetchPriority={index < eagerCount ? 'high' : 'auto'}
+              fetchPriority={eagerCount > 0 && index === 0 ? 'high' : undefined}
             />
           </Link>
           {showSecondaryLinks && project.secondaryLinks && (

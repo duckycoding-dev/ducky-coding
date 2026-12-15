@@ -5,6 +5,7 @@ import { cn } from '@libs/cn';
 import CalendarIcon from '@components/icons/CalendarIcon.astro';
 import PersonIcon from '@components/icons/PersonIcon.astro';
 import type { MemeContent } from '@typings/entities/memeContent.entity';
+import { formatDisplayDate, formatIsoDate } from '@utils/dates/format-date';
 import Tag from '../tag/Tag.astro';
 
 type Props = Pick<MemeContent, 'author' | 'createdAt' | 'tags'> &
@@ -32,10 +33,8 @@ const { author, createdAt, tags, class: className, ...props } = Astro.props;
         size={24}
         aria-labelledby='creation-date'
         title='Creation date'
-      /><time
-        class='font-black'
-        datetime={`${new Date(createdAt).getFullYear()}-${new Date(createdAt).getMonth() + 1}-${new Date(createdAt).getDate()}`}
-        >{new Date(createdAt).toLocaleDateString()}</time
+      /><time class='font-black' datetime={formatIsoDate(createdAt)}
+        >{formatDisplayDate(createdAt)}</time
       ></Tag
     >
   </section>
