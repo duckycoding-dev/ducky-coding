@@ -5,46 +5,63 @@ const CHECK_ICON_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
 
 const FEEDBACK_TIMEOUT_MS = 2000;
+const FADE_OUT_MS = 180;
 
-const resetTimers = new WeakMap<HTMLButtonElement, number>();
+interface CopyFeedbackTimers {
+  hideTimer?: number;
+  clearTextTimer?: number;
+}
+
+const resetTimers = new WeakMap<HTMLButtonElement, CopyFeedbackTimers>();
 let lastStatusMessage = '';
 let listenersRegistered = false;
+
+function clearButtonTimers(button: HTMLButtonElement): void {
+  const existing = resetTimers.get(button);
+  if (!existing) return;
+  if (existing.hideTimer !== undefined) {
+    window.clearTimeout(existing.hideTimer);
+  }
+  if (existing.clearTextTimer !== undefined) {
+    window.clearTimeout(existing.clearTextTimer);
+  }
+  resetTimers.delete(button);
+}
 
 function reportCopyOutcome(button: HTMLButtonElement, ok: boolean): void {
   const tip = button.nextElementSibling;
   if (!(tip instanceof HTMLElement)) return;
 
-  const existingTimer = resetTimers.get(button);
-  if (existingTimer !== undefined) {
-    window.clearTimeout(existingTimer);
-  }
-
-  button.removeAttribute('data-copied');
-  button.removeAttribute('data-failed');
+  clearButtonTimers(button);
 
   let message = ok ? 'Copied' : 'Copy failed';
   // VoiceOver skips identical consecutive messages in the same live region;
-  // appending a non-breaking space forces re-announcement without reading aloud.
+  // appending a zero-width space forces re-announcement without shifting width.
   if (message === lastStatusMessage) {
-    message += '\u00A0';
+    message += '\u200B';
   }
   lastStatusMessage = message;
 
+  button.removeAttribute('data-copied');
+  button.removeAttribute('data-failed');
   tip.textContent = '';
-  void button.offsetWidth;
-  button.setAttribute(ok ? 'data-copied' : 'data-failed', '');
+
   window.requestAnimationFrame(() => {
     tip.textContent = message;
+    button.setAttribute(ok ? 'data-copied' : 'data-failed', '');
   });
 
-  const timer = window.setTimeout(() => {
+  const timers: CopyFeedbackTimers = {};
+  timers.hideTimer = window.setTimeout(() => {
     button.removeAttribute('data-copied');
     button.removeAttribute('data-failed');
-    tip.textContent = '';
-    resetTimers.delete(button);
+    timers.clearTextTimer = window.setTimeout(() => {
+      tip.textContent = '';
+      resetTimers.delete(button);
+    }, FADE_OUT_MS);
   }, FEEDBACK_TIMEOUT_MS);
 
-  resetTimers.set(button, timer);
+  resetTimers.set(button, timers);
 }
 
 async function copyTargetText(

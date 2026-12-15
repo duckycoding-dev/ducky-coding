@@ -222,9 +222,15 @@
   color: var(--color-secondary);
   font-size: 0.75rem;
   font-weight: 800;
+  white-space: nowrap;
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.15s ease-in-out;
+}
+
+.markdown-content .code-copy-tip:empty {
+  padding: 0;
+  border-width: 0;
 }
 
 .markdown-content .code-copy-button[data-copied] + .code-copy-tip,
