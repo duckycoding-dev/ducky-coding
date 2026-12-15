@@ -6,7 +6,6 @@ import { cn } from '@libs/cn';
 
 import Card from '@components/card/Card.astro';
 import Link from '@components/link/Link.astro';
-import { getEnvs } from '@utils/env';
 import { resolveTopicAccent } from '@utils/topic-accent/topic-accent';
 import { getImageWidths } from '../../utils/images/images';
 
@@ -77,7 +76,7 @@ const topicAccent = resolveTopicAccent(accentColor);
 
 <Link
   variant='unstyled'
-  href={slug && `${getEnvs().BASE_SITE_URL}/topics/${slug}`}
+  href={slug ? `/topics/${slug}` : undefined}
   class={cn(
     'rounded-xl transition-all duration-300 focus:shadow-comic-xl focus:-translate-y-0.5 active:translate-y-0.5 active:shadow-comic group',
     className,

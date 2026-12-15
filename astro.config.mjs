@@ -186,11 +186,6 @@ export default defineConfig({
   env: {
     validateSecrets: true,
     schema: {
-      BASE_SITE_URL: envField.string({
-        context: 'client',
-        access: 'public',
-        url: true,
-      }),
       SERVER_LOGS_LEVEL: envField.enum({
         context: 'server',
         access: 'public',

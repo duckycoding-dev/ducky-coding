@@ -2,30 +2,38 @@ import { closeNav, isNavOpen, openNav } from './navDialog';
 
 export function initSwipeNavigation(): void {
   let touchStartX = 0;
-  let touchEndX = 0;
+  let touchStartY = 0;
   const minSwipeDistance = 100;
 
   const handleTouchStart = (event: TouchEvent): void => {
-    touchStartX = event.changedTouches[0]?.screenX ?? 0;
+    const touch = event.changedTouches[0];
+    if (!touch) return;
+    touchStartX = touch.screenX;
+    touchStartY = touch.screenY;
   };
 
-  const handleSwipe = (): void => {
-    const swipeDistance = touchEndX - touchStartX;
+  const handleTouchEnd = (event: TouchEvent): void => {
+    const touch = event.changedTouches[0];
+    if (!touch) return;
 
-    if (Math.abs(swipeDistance) < minSwipeDistance) return;
+    const deltaX = touch.screenX - touchStartX;
+    const deltaY = touch.screenY - touchStartY;
 
-    if (swipeDistance > 0 && !isNavOpen()) {
+    // Only trigger on clearly horizontal swipes, never diagonal/vertical scrolling
+    if (
+      Math.abs(deltaX) < minSwipeDistance ||
+      Math.abs(deltaX) <= Math.abs(deltaY)
+    ) {
+      return;
+    }
+
+    if (deltaX > 0 && !isNavOpen()) {
       openNav();
-    } else if (swipeDistance < 0 && isNavOpen()) {
+    } else if (deltaX < 0 && isNavOpen()) {
       closeNav();
     }
   };
 
-  const handleTouchEnd = (event: TouchEvent): void => {
-    touchEndX = event.changedTouches[0]?.screenX ?? 0;
-    handleSwipe();
-  };
-
-  document.addEventListener('touchstart', handleTouchStart, false);
-  document.addEventListener('touchend', handleTouchEnd, false);
+  document.addEventListener('touchstart', handleTouchStart, { passive: true });
+  document.addEventListener('touchend', handleTouchEnd, { passive: true });
 }

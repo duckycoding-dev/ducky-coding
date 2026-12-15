@@ -71,13 +71,42 @@ Astro.response.headers.set(
 // Read URL params
 // ---------------------------------------------------------------------------
 
-const rawParams = Object.fromEntries(Astro.url.searchParams.entries());
-const q = Astro.url.searchParams.get('q') ?? '';
-const activeType = (Astro.url.searchParams.get('type') ?? 'all') as SearchType;
-const activeTags =
-  Astro.url.searchParams.get('tags')?.split(',').filter(Boolean) ?? [];
-const activeTopics =
-  Astro.url.searchParams.get('topics')?.split(',').filter(Boolean) ?? [];
+const rawParams: Record<string, string> = {};
+for (const [key, value] of Astro.url.searchParams.entries()) {
+  if (key === 'tags' || key === 'topics') continue;
+  if (key === 'q' && value.trim() === '') continue;
+  rawParams[key] = value;
+}
+
+const activeTags = [
+  ...new Set(
+    Astro.url.searchParams
+      .getAll('tags')
+      .flatMap((v) => v.split(','))
+      .map((v) => v.trim())
+      .filter(Boolean),
+  ),
+];
+if (activeTags.length > 0) {
+  rawParams['tags'] = activeTags.join(',');
+}
+
+const activeTopics = [
+  ...new Set(
+    Astro.url.searchParams
+      .getAll('topics')
+      .flatMap((v) => v.split(','))
+      .map((v) => v.trim())
+      .filter(Boolean),
+  ),
+];
+if (activeTopics.length > 0) {
+  rawParams['topics'] = activeTopics.join(',');
+}
+
+const q = rawParams['q'] ?? '';
+const activeType = (rawParams['type'] ?? 'all') as SearchType;
+const SEARCH_FORM_ID = 'search-form';
 
 // ---------------------------------------------------------------------------
 // Fetch data
@@ -163,7 +192,6 @@ function buildPageUrl(targetPage: number): string {
   return `/search?${params.toString()}`;
 }
 
-const searchHref = `/search?${Astro.url.searchParams.toString()}`;
 const pageUrl = Astro.url.href;
 
 // ---------------------------------------------------------------------------
@@ -279,13 +307,25 @@ const searchJsonLd = {
     >
   </p>
 
+  {
+    /* Native GET form — external sidebar and dialog controls bind via `form={SEARCH_FORM_ID}` */
+  }
+  <form
+    id={SEARCH_FORM_ID}
+    method='GET'
+    action='/search'
+    class='sr-only'
+    aria-hidden='true'
+  >
+  </form>
+
   {/* Full-width grid: main + sidebar + pagination */}
   <div class='search-grid'>
     {/* Main content area */}
     <div class='[grid-area:main]'>
-      <SearchInput initialQuery={q} searchHref={searchHref} class='mb-4' />
+      <SearchInput initialQuery={q} formId={SEARCH_FORM_ID} class='mb-4' />
 
-      <TypeTabs activeType={activeType} class='mb-3' />
+      <TypeTabs activeType={activeType} formId={SEARCH_FORM_ID} class='mb-3' />
 
       {/* Active tag pills (removable) */}
       <div id='active-tags-container' class='mb-3 flex flex-wrap gap-2'>
@@ -294,7 +334,7 @@ const searchJsonLd = {
             <button
               type='button'
               data-remove-tag={tag}
-              class='border-comic border-secondary bg-accent2 text-secondary hover:bg-accent2-700 shrink-0 rounded-3xl px-3 py-1 text-sm font-bold transition-colors'
+              class='border-comic border-secondary bg-accent2 text-secondary hover:bg-accent2-700 shrink-0 cursor-pointer rounded-3xl px-3 py-1 text-sm font-bold transition-colors'
             >
               {tag} ✕
             </button>
@@ -302,10 +342,15 @@ const searchJsonLd = {
         }
       </div>
 
-      {/* Mobile: tag + topic dialog buttons */}
+      {/* Mobile: tag + topic dialog triggers */}
       <div class='mb-4 flex flex-col gap-2 md:hidden'>
-        <TagFilter tags={tagNames} activeTags={activeTags} />
-        <TopicFilter topics={topicTitles} activeTopics={activeTopics} />
+        <TagFilter variant='trigger' activeTags={activeTags} />
+        <TopicFilter
+          variant='dialog'
+          topics={topicTitles}
+          activeTopics={activeTopics}
+          formId={SEARCH_FORM_ID}
+        />
       </div>
 
       {/* Results summary + page size */}
@@ -325,6 +370,8 @@ const searchJsonLd = {
           Show:
           <select
             id='page-size-select'
+            name='pageSize'
+            form={SEARCH_FORM_ID}
             class='border-comic border-secondary bg-primary rounded-lg px-2 py-1 text-sm opacity-100'
           >
             {
@@ -468,14 +515,19 @@ const searchJsonLd = {
     {/* Sidebar: tag selector + topic filter (desktop only) */}
     <aside class='sticky top-20 hidden self-start [grid-area:sidebar] md:block'>
       <Card hover='none' class='w-60 p-4'>
-        {/* Tag selector dialog button */}
-        <TagFilter tags={tagNames} activeTags={activeTags} class='mb-4' />
+        {/* Tag selector dialog trigger */}
+        <TagFilter variant='trigger' activeTags={activeTags} class='mb-4' />
 
         {/* Divider */}
         <hr class='border-secondary mb-4 border-t' />
 
         {/* Topic checkboxes */}
-        <TopicFilter topics={topicTitles} activeTopics={activeTopics} />
+        <TopicFilter
+          variant='sidebar'
+          topics={topicTitles}
+          activeTopics={activeTopics}
+          formId={SEARCH_FORM_ID}
+        />
       </Card>
     </aside>
 
@@ -493,84 +545,66 @@ const searchJsonLd = {
     }
   </div>
 
+  {
+    /* Single modal dialog for tag selection (shared by mobile + desktop triggers) */
+  }
+  <TagFilter
+    variant='dialog'
+    tags={tagNames}
+    activeTags={activeTags}
+    formId={SEARCH_FORM_ID}
+  />
+
   <script>
-    // ---------------------------------------------------------------------------
-    // Mount tag dialog once from template (avoids duplicate IDs)
-    // ---------------------------------------------------------------------------
+    import { initModernDialogs } from '@utils/scripts/modernDialogs';
 
-    const tagTemplate = document.querySelector<HTMLTemplateElement>(
-      '[data-tag-dialog-template]',
-    );
-    if (tagTemplate?.content) {
-      document.body.appendChild(tagTemplate.content.cloneNode(true));
-    }
-
-    // Wire up ALL tag dialog trigger buttons (mobile + desktop)
-    const tagDialog = document.getElementById(
-      'tag-dialog',
-    ) as HTMLDialogElement | null;
-    document.querySelectorAll('[data-tag-dialog-trigger]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        tagDialog?.showModal();
-      });
-    });
-    document
-      .querySelector('[data-tag-dialog-close]')
-      ?.addEventListener('click', () => {
-        tagDialog?.close();
-      });
-    tagDialog?.addEventListener('click', (e) => {
-      if (e.target === tagDialog) tagDialog.close();
-    });
+    initModernDialogs();
 
     // ---------------------------------------------------------------------------
-    // Build search URL from current filter state
+    // Progressive enhancement: compact GET params on native form submit
+    // (handles Enter natively with built-in browser IME safety; works no-JS too)
     // ---------------------------------------------------------------------------
 
-    function updateSearchHref(): void {
-      const searchBtn = document.getElementById(
-        'search-btn',
-      ) as HTMLAnchorElement | null;
-      const searchInput = document.getElementById(
-        'search-input',
-      ) as HTMLInputElement | null;
-      if (!searchBtn || !searchInput) return;
+    const searchForm = document.getElementById(
+      'search-form',
+    ) as HTMLFormElement | null;
+
+    searchForm?.addEventListener('submit', (event) => {
+      event.preventDefault();
 
       const params = new URLSearchParams();
 
-      // Query text
-      const q = searchInput.value.trim();
+      const searchInput = document.getElementById(
+        'search-input',
+      ) as HTMLInputElement | null;
+      const q = searchInput?.value.trim() ?? '';
       if (q) params.set('q', q);
 
-      // Type (single select)
-      const activeTypeBtn = document.querySelector(
-        '[data-type-value][data-active]',
+      const checkedType = document.querySelector<HTMLInputElement>(
+        'input[name="type"]:checked',
       );
-      const type = activeTypeBtn?.getAttribute('data-type-value') ?? 'all';
+      const type = checkedType?.value ?? 'all';
       if (type !== 'all') params.set('type', type);
 
-      // Tags (from checked checkboxes in dialog)
       const checkedTags = new Set<string>();
       document
-        .querySelectorAll<HTMLInputElement>('[data-tag-value]')
+        .querySelectorAll<HTMLInputElement>('[data-tag-value]:checked')
         .forEach((el) => {
-          const dataTagValue = el.getAttribute('data-tag-value');
-          if (el.checked && dataTagValue) checkedTags.add(dataTagValue);
+          const val = el.getAttribute('data-tag-value');
+          if (val) checkedTags.add(val);
         });
       if (checkedTags.size > 0) params.set('tags', [...checkedTags].join(','));
 
-      // Topics (from checked checkboxes — desktop + mobile)
       const checkedTopics = new Set<string>();
       document
-        .querySelectorAll<HTMLInputElement>('[data-topic-value]')
+        .querySelectorAll<HTMLInputElement>('[data-topic-value]:checked')
         .forEach((el) => {
-          const dataTopicValue = el.getAttribute('data-topic-value');
-          if (el.checked && dataTopicValue) checkedTopics.add(dataTopicValue);
+          const val = el.getAttribute('data-topic-value');
+          if (val) checkedTopics.add(val);
         });
       if (checkedTopics.size > 0)
         params.set('topics', [...checkedTopics].join(','));
 
-      // Page size
       const pageSizeSelect = document.getElementById(
         'page-size-select',
       ) as HTMLSelectElement | null;
@@ -578,33 +612,30 @@ const searchJsonLd = {
       if (selectedPageSize !== '20') params.set('pageSize', selectedPageSize);
 
       const paramStr = params.toString();
-      searchBtn.href = paramStr ? `/search?${paramStr}` : '/search';
-    }
+      window.location.assign(paramStr ? `/search?${paramStr}` : '/search');
+    });
 
     // ---------------------------------------------------------------------------
-    // Sync active tag pills with dialog checkbox state
+    // Sync active tag pills and trigger button labels with checkbox state
     // ---------------------------------------------------------------------------
 
     function syncTagPills(): void {
       const container = document.getElementById('active-tags-container');
       if (!container) return;
 
-      // Get currently checked tags from dialog
       const checkedTags = new Set<string>();
       document
-        .querySelectorAll<HTMLInputElement>('[data-tag-value]')
+        .querySelectorAll<HTMLInputElement>('[data-tag-value]:checked')
         .forEach((el) => {
-          const dataTagValue = el.getAttribute('data-tag-value');
-          if (el.checked && dataTagValue) checkedTags.add(dataTagValue);
+          const val = el.getAttribute('data-tag-value');
+          if (val) checkedTags.add(val);
         });
 
-      // Remove pills for unchecked tags
       container.querySelectorAll('[data-remove-tag]').forEach((pill) => {
         const tag = pill.getAttribute('data-remove-tag');
         if (tag && !checkedTags.has(tag)) pill.remove();
       });
 
-      // Add pills for newly checked tags
       const existingPills = new Set(
         Array.from(container.querySelectorAll('[data-remove-tag]')).map((p) =>
           p.getAttribute('data-remove-tag'),
@@ -616,26 +647,39 @@ const searchJsonLd = {
           pill.type = 'button';
           pill.setAttribute('data-remove-tag', tag);
           pill.className =
-            'border-comic border-secondary bg-accent2 text-secondary shrink-0 rounded-3xl px-3 py-1 text-sm font-bold transition-colors hover:bg-accent2-700';
+            'border-comic border-secondary bg-accent2 text-secondary hover:bg-accent2-700 shrink-0 cursor-pointer rounded-3xl px-3 py-1 text-sm font-bold transition-colors';
           pill.textContent = `${tag} ✕`;
           pill.addEventListener('click', () => removePill(tag));
           container.appendChild(pill);
         }
       });
 
-      // Update trigger button text
+      document.querySelectorAll('[data-tag-trigger-label]').forEach((el) => {
+        el.textContent =
+          checkedTags.size > 0
+            ? `Tags (${checkedTags.size} selected)`
+            : 'Select tags...';
+      });
+    }
+
+    function syncTopicTriggerLabel(): void {
+      const checkedTopics = new Set<string>();
       document
-        .querySelectorAll('#tag-dialog-trigger span:first-child')
+        .querySelectorAll<HTMLInputElement>('[data-topic-value]:checked')
         .forEach((el) => {
-          el.textContent =
-            checkedTags.size > 0
-              ? `Tags (${checkedTags.size} selected)`
-              : 'Select tags...';
+          const val = el.getAttribute('data-topic-value');
+          if (val) checkedTopics.add(val);
         });
+
+      document.querySelectorAll('[data-topic-trigger-label]').forEach((el) => {
+        el.textContent =
+          checkedTopics.size > 0
+            ? `Topics (${checkedTopics.size} selected)`
+            : 'Filter by topic...';
+      });
     }
 
     function removePill(tag: string): void {
-      // Uncheck in dialog
       document
         .querySelectorAll<HTMLInputElement>(
           `[data-tag-value="${CSS.escape(tag)}"]`,
@@ -644,39 +688,14 @@ const searchJsonLd = {
           cb.checked = false;
         });
       syncTagPills();
-      updateSearchHref();
     }
 
-    // ---------------------------------------------------------------------------
-    // Event listeners
-    // ---------------------------------------------------------------------------
-
-    // Type tabs: single-select toggle
-    document.querySelectorAll('[data-type-value]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('[data-type-value]').forEach((b) => {
-          b.removeAttribute('data-active');
-          b.classList.remove('bg-accent');
-          b.classList.add('bg-primary');
-        });
-        btn.setAttribute('data-active', '');
-        btn.classList.add('bg-accent');
-        btn.classList.remove('bg-primary');
-        updateSearchHref();
-      });
-    });
-
-    // Tag checkboxes: sync pills + update href
     document
       .querySelectorAll<HTMLInputElement>('[data-tag-value]')
       .forEach((checkbox) => {
-        checkbox.addEventListener('change', () => {
-          syncTagPills();
-          updateSearchHref();
-        });
+        checkbox.addEventListener('change', syncTagPills);
       });
 
-    // Removable tag pills (server-rendered ones)
     document.querySelectorAll('[data-remove-tag]').forEach((pill) => {
       pill.addEventListener('click', () => {
         const tag = pill.getAttribute('data-remove-tag');
@@ -684,51 +703,33 @@ const searchJsonLd = {
       });
     });
 
-    // Topic checkboxes: sync desktop ↔ mobile + update href
+    // Keep mobile dialog and desktop sidebar topic checkboxes in sync
     document
       .querySelectorAll<HTMLInputElement>('[data-topic-value]')
       .forEach((checkbox) => {
         checkbox.addEventListener('change', () => {
           const topic = checkbox.getAttribute('data-topic-value');
-          if (topic) {
-            document
-              .querySelectorAll<HTMLInputElement>(
-                `[data-topic-value="${CSS.escape(topic)}"]`,
-              )
-              .forEach((cb) => {
-                cb.checked = checkbox.checked;
-              });
-            updateSearchHref();
-          }
+          if (!topic) return;
+          document
+            .querySelectorAll<HTMLInputElement>(
+              `[data-topic-value="${CSS.escape(topic)}"]`,
+            )
+            .forEach((cb) => {
+              cb.checked = checkbox.checked;
+            });
+          syncTopicTriggerLabel();
         });
-      });
-
-    // Text input: update href on input
-    document.getElementById('search-input')?.addEventListener('input', () => {
-      updateSearchHref();
-    });
-
-    // Enter key in search input: navigate
-    document
-      .getElementById('search-input')
-      ?.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          document.getElementById('search-btn')?.click();
-        }
-      });
-
-    // Page size selector
-    document
-      .getElementById('page-size-select')
-      ?.addEventListener('change', () => {
-        updateSearchHref();
       });
   </script>
 
   <style is:global>
-    html:has(dialog[open]) {
+    dialog:modal {
+      overscroll-behavior: contain;
+    }
+
+    dialog::backdrop {
       overflow: hidden;
+      overscroll-behavior: contain;
     }
   </style>
 

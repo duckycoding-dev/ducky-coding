@@ -143,7 +143,7 @@ describe('searchPosts — tag aggregation', () => {
     expect(results.map((r) => r.tags)).toEqual([['Astro'], ['Astro']]);
   });
 
-  it('returns tags in deterministic alphabetical order regardless of insertion order', async () => {
+  it('returns tags in deterministic case-insensitive alphabetical order', async () => {
     await seedPost({
       slug: 'ordered',
       tags: ['Web Development', 'HTML', 'a11y'],
@@ -151,7 +151,7 @@ describe('searchPosts — tag aggregation', () => {
 
     const { results } = await SearchRepository.searchPosts(params(), db);
 
-    expect(results[0]?.tags).toEqual(['HTML', 'Web Development', 'a11y']);
+    expect(results[0]?.tags).toEqual(['a11y', 'HTML', 'Web Development']);
   });
 
   it('preserves commas inside tag names without splitting them', async () => {

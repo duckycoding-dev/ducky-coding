@@ -114,4 +114,24 @@ const seoPropsWithDefaults: SEOProps = {
 <SEO {...seoPropsWithDefaults} />
 {jsonLd ? <Schema {...jsonLd} /> : null}
 
-{/* Other meta tags */}
+<script
+  is:inline
+  type='speculationrules'
+  set:html={JSON.stringify({
+    prerender: [
+      {
+        tag: 'static-routes-conservative',
+        where: {
+          and: [
+            { href_matches: '/*' },
+            { not: { href_matches: '/search' } },
+            { not: { href_matches: '/search/*' } },
+            { not: { href_matches: '/rss.xml' } },
+            { not: { selector_matches: '[rel~=nofollow]' } },
+          ],
+        },
+        eagerness: 'conservative',
+      },
+    ],
+  })}
+/>

@@ -1,6 +1,6 @@
 ---
 created: 2026-04-01
-updated: 2026-08-10
+updated: 2026-12-15
 summary: Build and dev execution order, DB sync chain, environment setup
 ---
 
@@ -346,7 +346,6 @@ want to verify that the site builds without mutating your local DB — or, with
 
 | Variable | Context | Access | Purpose |
 |----------|---------|--------|---------|
-| `BASE_SITE_URL` | client | public | Site URL |
 | `SERVER_LOGS_LEVEL` | server | public | Server log verbosity |
 | `CLIENT_LOGS_LEVEL` | client | public | Client log verbosity |
 | `TURSO_DATABASE_URL` | server | secret | Database connection URL |
